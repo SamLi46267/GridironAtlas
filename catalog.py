@@ -1,6 +1,7 @@
 import json
 import re
 import sqlite3
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from hashlib import sha256
 from ingest import DB, ROOT, STATS, load, number
@@ -17,6 +18,48 @@ ROLES = {
     "KR": ("kickoff_return_yards", 650), "PR": ("punt_return_yards", 320),
     "ST": ("roster", 1), "OTHER": ("roster", 1)
 }
+
+
+def season_tiers(roster, bios):
+    cohorts = defaultdict(list)
+    metrics = {metric for metric, scale in ROLES.values()} | {"offense_snaps", "defense_snaps", "st_snaps", "appearances", "games", "active_weeks"}
+    for history in roster.values():
+        for row in history:
+            for metric, value in row["stats"].items():
+                if metric in metrics:
+                    cohorts[row["year"], row["pos"], metric].append(value)
+    for values in cohorts.values():
+        values.sort()
+    for key, history in roster.items():
+        for row in history:
+            pos, stats = row["pos"], row["stats"]
+            production = ROLES[pos][0]
+            snaps = ("offense_snaps",) if pos in ("QB", "RB", "FB", "WR", "TE", "OT", "G", "C", "OL") else (
+                ("st_snaps",) if pos in ("K", "P", "LS", "KR", "PR", "ST") else ("defense_snaps",) if pos != "OTHER" else ())
+            row["tier"] = dict(level=0)
+            for metric in (production, *snaps, "appearances", "games", "active_weeks"):
+                values = cohorts.get((row["year"], pos, metric), ())
+                if metric not in stats or len(values) < 12:
+                    continue
+                amount = stats[metric]
+                percentile = (bisect_left(values, amount) + bisect_right(values, amount)) * 50 / len(values)
+                games = max(stats.get("games", 0), stats.get("appearances", 0), stats.get("active_weeks", 0))
+                limited = games < 6
+                if metric == production:
+                    if values[-1] <= 0:
+                        continue
+                    level = 1 if amount <= 0 else 5 if percentile >= 95 else 4 if percentile >= 85 else 3 if percentile >= 70 else 2 if percentile >= 45 else 1
+                    if limited:
+                        level = min(level, 2)
+                else:
+                    level = 2 if amount > 0 and (percentile >= 50 or metric in ("games", "appearances", "active_weeks") and amount >= 8) else 1
+                row["tier"] = dict(level=level, basis=metric, percentile=round(percentile, 1), peers=len(values),
+                                   workload=metric != production, limited=limited)
+                if row is history[0] and (row["year"] > 1991 or bios[key].get("draft") == 1991) and games > 0:
+                    row["tier"]["rookie"] = 1 if level == 5 else 2 if level >= 3 else 3 if level == 2 else 4 if percentile >= 30 and not limited else 5
+                break
+
+
 ALIASES = {
     "HB": "RB", "TB": "RB", "T": "OT", "LT": "OT", "RT": "OT", "OG": "G", "LG": "G", "RG": "G",
     "OC": "C", "DE": "EDGE", "LDE": "EDGE", "RDE": "EDGE", "NT": "DT", "IDL": "DT",

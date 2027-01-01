@@ -37,6 +37,7 @@ def verify():
     counts = Counter()
     weeks = Counter()
     positions = Counter()
+    tiers = Counter()
     seen = set()
     for file in (SITE / "players").glob("*.json"):
         for key, profile in read("players/" + file.stem).items():
@@ -45,9 +46,23 @@ def verify():
             assert profile["id"] == key and profile["version"] == index["version"]
             seasons = [line["year"] for line in profile["history"]]
             assert seasons == sorted(set(seasons)) == ids[key]["years"]
+            assert [line["tier"] for line in profile["history"]] == ids[key]["tiers"]
+            assert sum("rookie" in line["tier"] for line in profile["history"]) <= 1
             counts.update(seasons)
             for line in profile["history"]:
                 stats = line["stats"]
+                tier = line["tier"]
+                level = tier["level"]
+                assert type(level) is int and 0 <= level <= 5
+                tiers[level] += 1
+                if level:
+                    assert tier["basis"] in stats and tier["peers"] >= 12 and 0 <= tier["percentile"] <= 100
+                    if tier["workload"] or tier["limited"]:
+                        assert level <= 2
+                    if "rookie" in tier:
+                        assert 1 <= tier["rookie"] <= 5 and line["year"] == seasons[0]
+                else:
+                    assert tier == {"level": 0}
                 assert all(isinstance(value, (int, float)) and isfinite(value) for value in stats.values())
                 assert all(value >= 0 for name, value in stats.items() if "yards" not in name)
                 positions[line["year"], line["pos"]] += 1
@@ -66,6 +81,7 @@ def verify():
                     else:
                         assert 0 <= step[4] <= step[5] <= step[6]
     assert seen == set(ids)
+    assert set(tiers) == set(range(6))
     assert counts == {row["year"]: row["players"] for row in lab["audit"]}
     for audit in lab["audit"]:
         assert weeks[audit["year"]] == audit["weekly"]

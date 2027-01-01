@@ -8,7 +8,7 @@ from hashlib import sha256
 import joblib
 import numpy as np
 from ingest import DATA
-from catalog import catalog, ROLES, SITE, save, team_style
+from catalog import catalog, ROLES, SITE, save, season_tiers, team_style
 from model import dataset, train, forecast, scenario, YEARS, METHODS, POSITIONS
 
 PRESETS = [(1.25, 1, 1), (.75, 1, 1), (1, 1.15, 1), (1, 1, 0)]
@@ -78,6 +78,7 @@ def export(reuse):
             temp.replace(BUNDLE)
         finally:
             temp.unlink(missing_ok=True)
+    season_tiers(roster, bios)
     save(SITE / "prospects.json", templates(models))
     print("Generating profiles", flush=True)
     curves = forecast(models, current)
@@ -103,7 +104,7 @@ def export(reuse):
                           last=last["year"], unit=bucket, value=last["stats"].get(metric), photo=bios[key].pop("photo"),
                           peak=example.get(metric), games=games or None, number=last["number"],
                           status=last["status"], teams=[row["teams"] for row in history], roles=[row["pos"] for row in history],
-                          years=[row["year"] for row in history], age=last.get("age"),
+                          years=[row["year"] for row in history], tiers=[row["tier"] for row in history], age=last.get("age"),
                           kick=sum(row["stats"].get("kickoff_returns", 0) for row in history),
                           punt=sum(row["stats"].get("punt_returns", 0) for row in history),
                           returns={role: years for role, years in returns.items() if years}, chance=curves[offset][0][0]))

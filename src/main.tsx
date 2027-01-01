@@ -1,7 +1,7 @@
 import {useState, useEffect, useMemo, useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {UsersRound, Columns3, UserRoundPlus, ListOrdered, Network, Fingerprint, ChartNoAxesCombined, Bot, Search, X, Menu, Globe2, ChevronRight, Database, PanelLeft, Check, Settings} from 'lucide-react'
-import {Context,read,fmt,Emblem,type Atlas,type View,type Evidence,type Row} from './data'
+import {Context,read,fmt,Emblem,TierBadge,tierAt,type Atlas,type View,type Evidence,type Row} from './data'
 import {Player, Compare} from './players'
 import {Draft,Depth,Lab,Prospect} from './tools'
 import {Agent} from './agent'
@@ -40,7 +40,7 @@ function App({data,local}:{data:Atlas;local:boolean}){
   const [query,setQuery]=useState('')
   const [capture,setCapture]=useState<{id:number;evidence:Evidence}>()
   const find=useMemo(()=>new Map(data.players.map(row=>[row.id,row])),[data])
-  const leaders=useMemo(()=>[...data.players].sort((left,right)=>right.last-left.last || (right.value??-1)/(data.roles[right.pos][1])-(left.value??-1)/data.roles[left.pos][1] || left.name.localeCompare(right.name)),[data])
+  const leaders=useMemo(()=>[...data.players].sort((left,right)=>right.last-left.last || tierAt(right).level-tierAt(left).level || (tierAt(right).percentile??-1)-(tierAt(left).percentile??-1) || (right.value??-1)/(data.roles[right.pos][1])-(left.value??-1)/data.roles[left.pos][1] || left.name.localeCompare(right.name)),[data])
   const requested=new URLSearchParams(location.search).get('player')
   const [id,setId]=useState(requested && find.has(requested)?requested:(leaders.find(row=>row.name==='Patrick Mahomes')||leaders[0]).id)
   const current=find.get(id)!
@@ -128,7 +128,7 @@ function App({data,local}:{data:Atlas;local:boolean}){
           <p>{tr('Photos load from the NFL image service. Turn them off to use team graphics instead.','照片由 NFL 图片服务提供，关闭后显示球队图标。')}</p>
         </>:dialog==='search'?<>
           <input placeholder={tr('Name, team or position','球员、球队或位置')} value={query} onChange={event=>setQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&matches.length)open(matches[0].id)}}/>
-          <div className="results">{matches.map((row:Row)=><button key={row.id} onClick={()=>open(row.id)}><Emblem row={row}/>{row.name}<span>{row.pos} · {row.last}</span>{row.id===id&&<Check/>}</button>)}
+          <div className="results">{matches.map((row:Row)=><button key={row.id} onClick={()=>open(row.id)}><Emblem row={row}/><span className="search-player">{row.name}<small>{row.pos} · {row.last}</small><TierBadge tier={tierAt(row)} compact/></span>{row.id===id&&<Check/>}</button>)}
           {!matches.length&&<p>{tr('No matching players','未找到球员')}</p>}</div>
         </>:<>
           <p>{fmt(data.players.length)} {tr('player records','球员记录')} · 1991–{data.end} · {tr('regular seasons','常规赛')}</p>

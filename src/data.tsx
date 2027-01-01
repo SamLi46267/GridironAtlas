@@ -2,10 +2,12 @@ import {createContext, useContext, useEffect, useState} from 'react'
 
 export type Row = {
   photo?:string|null;
+  tiers:Tier[];
   id:string; name:string; pos:string; team:string; first:number; last:number; unit:string; value:number|null; peak:number|null;
   games:number|null; number:string; status:string; teams:string[][]; roles:string[]; returns:Record<string,number[]>; years:number[]; age?:number; kick:number; punt:number; chance:number
 }
-export type Season = {year:number; age?:number; team:string; teams:string[]; pos:string; number:string; status:string; stats:Record<string,number>; active:number}
+export type Tier = {level:number; basis?:string; percentile?:number; peers?:number; workload?:boolean; limited?:boolean; rookie?:number}
+export type Season = {year:number; age?:number; team:string; teams:string[]; pos:string; number:string; status:string; stats:Record<string,number>; active:number; tier:Tier}
 export type Path = [roster:number,lowWeeks:number,weeks:number,highWeeks:number,low:number|null,median:number|null,high:number|null,...models:number[]][]
 export const rosterYears=(path:Path)=>path.reduce((sum,step)=>sum+step[0],0)
 export function outlook(path:Path){
@@ -55,6 +57,21 @@ const labels:Record<string,[string,string]> = {
   defense_snaps:['Def. snaps','防守档数'],st_snaps:['ST snaps','特勤档数'],appearances:['Games with snaps','有上场档数的比赛']
 }
 export const label = (stat:string,cn:boolean) => labels[stat]?.[cn?1:0] ?? stat
+export const tierLabels=[['Unrated','未评级'],['Reserve','替补'],['Starter','首发'],['Pro Bowl caliber','明星级'],['Star','球星'],['Superstar','超级巨星']]
+const rookieLabels=[['Elite','顶级'],['Standout','亮眼'],['Starter','首发'],['Rotation','轮换'],['Developing','培养']]
+export const tierAt=(row:Row,year?:number):Tier=>row.tiers?.[year?row.years.indexOf(year):row.years.length-1]||{level:0}
+export function TierBadge({tier,compact=false}:{tier?:Tier;compact?:boolean}){
+  const {cn,tr}=useAtlas()
+  const grade=tier||{level:0}
+  const level=grade.level
+  const name=grade.workload?(level===2?tr('Starter workload','首发工作量'):tr('Reserve workload','替补工作量')):tierLabels[level][cn?1:0]
+  const basis=grade.basis?label(grade.basis,cn):''
+  const hint=level>0?name+' · '+basis+' · '+tr('Position/season percentile','同赛季同位置百分位')+' '+fmt(grade.percentile,1)+' · n='+grade.peers+(grade.limited?' · '+tr('Limited game sample','出场样本有限'):'')+' · '+tr('Not an official award or lineup designation','非官方荣誉或首发认定'):tr('Insufficient recorded evidence','记录证据不足')
+  return <span className="tiergroup" title={hint}>
+    <span className={'tier tier-'+level}>{name}{grade.limited&&<span aria-label={tr('Limited sample','样本有限')}>*</span>}</span>
+    {grade.rookie&&<span className={'tier rookie tier-'+(6-grade.rookie)} title={'R'+grade.rookie+' · '+rookieLabels[grade.rookie-1][cn?1:0]}>{'R'+grade.rookie}{compact?'':' · '+rookieLabels[grade.rookie-1][cn?1:0]}</span>}
+  </span>
+}
 export const statList = (pos:string) => {
   if(pos==='QB')return ['passing_yards','passing_tds','passing_interceptions','attempts']
   if(['RB','FB'].includes(pos))return ['rushing_yards','carries','rushing_tds','receiving_yards']

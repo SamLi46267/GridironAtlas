@@ -19,20 +19,32 @@
 > [!IMPORTANT]
 > Use **[the public website](https://samli46267.github.io/GridironAtlas/)** to share GridironAtlas. The address `127.0.0.1:8091` points to your own computer and only works after starting the local server. 本地地址不是公开网址，需先启动本地服务。
 
-[![A veteran wide receiver at the median of the eligible receiving-yard distribution](https://samli46267.github.io/GridironAtlas/previews/explorer.jpg)](https://samli46267.github.io/GridironAtlas/)
+[![A veteran wide receiver at the median of the eligible receiving-yard distribution](https://samli46267.github.io/GridironAtlas/previews/portraits/explorer.jpg)](https://samli46267.github.io/GridironAtlas/)
 
-The cover shows the lower median by receiving yards among current-season wide receivers with positive receiving yards and at least three earlier roster seasons. The automated build chooses the player from the data, not a featured list.
+The cover shows the photo-equipped receiver closest to the lower median by receiving yards among current-season wide receivers with positive receiving yards and at least three earlier roster seasons. The build selects the player from the data and waits for the actual portrait and directory headshots to load.
 
 ## Features
 
-- **Player Explorer** · Search with Ctrl+K or ⌘+K. Filter by season, team and role. Compare recorded stats with 1-, 3-, 5- and 10-season forecasts, or export a scouting card.
+- **Player Explorer** · Search with Ctrl+K or ⌘+K. Filter by season, team and role. Compare recorded stats with 1-, 3-, 5- and 10-season forecasts, or export a scouting card. Filter by player hierarchy or rookie ladder.
 - **Football DNA** · Choose 30, 50 or 100 questions. Start with position discovery or override your role, read animated 11-on-11 diagrams and compare with historical players.
 - **Draft and depth** · Separate pre-draft evidence from revealed outcomes. Check testing percentiles, positional value, team usage and roster opportunity.
 - **Model Lab** · Check baseline errors, component weights, interval coverage and chronological replays. Sparse positions get workload estimates rather than unsupported production grades.
-- **Settings** · Use the gear to switch between eleven themes, including three light palettes and High Contrast, or turn player portraits off. Choices are saved in this browser. Missing photos fall back to team graphics.
+- **Settings** · Use the gear to switch between eleven themes, including four light palettes and High Contrast, or turn player portraits off. Choices are saved in this browser. Missing photos fall back to team graphics.
 - **[AI workspace](#use-your-own-ai)** · Ask for a second forecast, player style analysis or a breakdown of your Football DNA answers.
 
 使用顶部语言按钮切换中英文。生涯预测分为 1、3、5、10 个赛季。预测区间并非保证，历史资料不足时只显示有数据支持的指标。球员 DNA 提供 30、50 和 100 题三种模式。
+
+## Player hierarchy · 球员等级
+
+| Tier | Recorded position-season production percentile |
+| --- | --- |
+| Superstar · 超级巨星 | ≥95 |
+| Star · 球星 | ≥85 |
+| Pro Bowl caliber · 明星级 | ≥70 |
+| Starter · 首发 | ≥45 |
+| Reserve · 替补 | Below 45 |
+
+Choose a season in Player Explorer to view its hierarchy; without a selected season, grades reflect each player's latest recorded season. The rookie ladder adds R1 Elite, R2 Standout, R3 Starter, R4 Rotation and R5 Developing for eligible first recorded seasons with playing evidence. Grades compare players at the same position in the same season using the position's recorded primary production metric, with ties sharing a midrank. At least 12 recorded peers are required; zero production and samples under six observed games/weeks cannot earn elite grades. Where production is unavailable, snaps or appearances support only Starter/Reserve workload labels. Unrated means insufficient evidence. These are descriptive tiers, not official awards, depth-chart assignments or predictions; forecasts are unchanged.
 
 ## Use your own AI
 
@@ -44,23 +56,25 @@ The cover shows the lower median by receiving yards among current-season wide re
 
 ## Screenshots
 
-These previews come from the public build. Select an image for the full-size view.
+These previews come from the public build, with loaded player portraits verified on player screens. Select an image for the full-size view.
+
+![Rookie ladder and player portraits](https://samli46267.github.io/GridironAtlas/previews/portraits/rookies.jpg)
 
 | What-If · 情景模拟 | Season log · 赛季记录 |
 | --- | --- |
-| ![What-If](https://samli46267.github.io/GridironAtlas/previews/scenario.jpg) | ![Season log](https://samli46267.github.io/GridironAtlas/previews/seasons.jpg) |
+| ![What-If](https://samli46267.github.io/GridironAtlas/previews/portraits/scenario.jpg) | ![Season log](https://samli46267.github.io/GridironAtlas/previews/portraits/seasons.jpg) |
 | **Compare arena · 球员对比** | **Custom prospect · 自定义新秀** |
-| ![Three receivers](https://samli46267.github.io/GridironAtlas/previews/comparison.jpg) | ![Prospect templates](https://samli46267.github.io/GridironAtlas/previews/prospect.jpg) |
+| ![Three receivers](https://samli46267.github.io/GridironAtlas/previews/portraits/comparison.jpg) | ![Prospect templates](https://samli46267.github.io/GridironAtlas/previews/portraits/prospect.jpg) |
 | **Draft board · 选秀榜** | **Depth charts · 阵容深度** |
-| ![Draft board](https://samli46267.github.io/GridironAtlas/previews/draft.jpg) | ![Depth charts](https://samli46267.github.io/GridironAtlas/previews/depth.jpg) |
+| ![Draft board](https://samli46267.github.io/GridironAtlas/previews/portraits/draft.jpg) | ![Depth charts](https://samli46267.github.io/GridironAtlas/previews/portraits/depth.jpg) |
 | **Football DNA · 战术测验** | **Model Lab · 模型实验室** |
-| ![Playbook](https://samli46267.github.io/GridironAtlas/previews/playbook.jpg) | ![Model evaluation](https://samli46267.github.io/GridironAtlas/previews/models.jpg) |
+| ![Playbook](https://samli46267.github.io/GridironAtlas/previews/portraits/playbook.jpg) | ![Model evaluation](https://samli46267.github.io/GridironAtlas/previews/portraits/models.jpg) |
 
-![Historical replay comparing forecasts with actual outcomes](https://samli46267.github.io/GridironAtlas/previews/replay.jpg)
+![Historical replay comparing forecasts with actual outcomes](https://samli46267.github.io/GridironAtlas/previews/portraits/replay.jpg)
 
 | Settings · 主题与头像 | AI workspace · AI 工作台 |
 | --- | --- |
-| ![Theme picker](https://samli46267.github.io/GridironAtlas/previews/themes.jpg) | ![Prediction brief](https://samli46267.github.io/GridironAtlas/previews/ai.jpg) |
+| ![Theme picker](https://samli46267.github.io/GridironAtlas/previews/portraits/themes.jpg) | ![Prediction brief](https://samli46267.github.io/GridironAtlas/previews/portraits/ai.jpg) |
 
 ## Daily updates
 

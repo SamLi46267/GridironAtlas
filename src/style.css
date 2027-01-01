@@ -109,6 +109,19 @@ kbd{margin-left:auto;border:1px solid var(--edge);padding:3px 6px;border-radius:
 .playerrow{width:100%;min-height:66px;text-align:left;justify-content:flex-start;gap:12px;padding:9px 10px;margin:2px 0}
 .playerrow strong{font-size:14px;font-weight:650;line-height:1.35}
 .playerrow small{display:block;margin-top:4px;font-size:12px;font-weight:450}
+.player-meta{display:grid;gap:2px;min-width:0}
+.tiergroup{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px;max-width:100%;text-align:left}
+.tier{--tier-tone:var(--muted);display:inline-flex;align-items:center;gap:2px;background:color-mix(in srgb,var(--tier-tone) 11%,var(--panel));color:var(--tier-tone);border:1px solid color-mix(in srgb,var(--tier-tone) 35%,transparent);border-radius:20px;padding:2px 7px;font-size:11px;font-weight:700;line-height:1.4;white-space:nowrap}
+.tier-2{--tier-tone:var(--text)}
+.tier-3{--tier-tone:var(--mint)}
+.tier-4{--tier-tone:color-mix(in srgb,var(--mint) 55%,var(--gold));border-color:var(--tier-tone)}
+.tier-5{--tier-tone:var(--gold);border-color:var(--gold)}
+.tier-0{border-style:dashed}
+.rookie{border-style:dashed}
+.hero-tiers{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hero-tiers .tier{font-size:12px;padding:3px 9px}
+.career-tier{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:11px;flex-wrap:wrap}
+.playerrow .tiergroup,.comparison .tiergroup{justify-self:start}
 .playerrow svg{margin-left:auto;width:16px;color:var(--muted)}
 .on,.on:hover:not(:disabled){background:var(--tint);border-color:var(--tint)}
 .on strong,.on svg{color:var(--mint)}
@@ -207,7 +220,8 @@ dialog::backdrop,.scrim{background:#010714ba;backdrop-filter:blur(5px)}
 .swatch i+i{background:var(--gold)}
 .results{max-height:50vh;overflow:auto}
 .results button{width:100%;justify-content:flex-start;gap:13px;text-align:left}
-.results button span:nth-child(2){margin-left:auto;font-weight:400;color:var(--muted)}
+.results .search-player{display:grid;gap:4px;flex:1;min-width:0}
+.results .search-player small{color:var(--muted);font-weight:400}
 @media(min-width:1600px){:root{--side:245px}.explore{grid-template-columns:355px minmax(0,1fr)}.playerrow strong{font-size:16px}}
 @media(max-width:1200px){
   :root{--side:75px}
@@ -253,6 +267,7 @@ dialog::backdrop,.scrim{background:#010714ba;backdrop-filter:blur(5px)}
   .detail{gap:12px}
   .heroText{padding:18px 16px;gap:8px;max-width:100%}
   .hero h1{font-size:clamp(29px,6vw,36px);max-width:65%;overflow-wrap:anywhere}
+  .hero-tiers{max-width:65%}
   .hero p{max-width:62%;font-size:12px}
   .position{font-size:12px;gap:6px}
   .helmet{width:39%;right:-2%;height:66%;top:11%}

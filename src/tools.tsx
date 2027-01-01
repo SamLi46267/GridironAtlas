@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {ChevronRight,Download,ArrowUpRight,RefreshCw} from 'lucide-react'
-import {Emblem,fmt,outlook,label,pct,post,ReviewButton,rosterYears,useAtlas,useFile,Waiting,type Path,type Row} from './data'
+import {Emblem,TierBadge,tierAt,fmt,outlook,label,pct,post,ReviewButton,rosterYears,useAtlas,useFile,Waiting,type Path,type Row} from './data'
 
 type Pick = {name:string;pos:string;school:string;team?:string;pick?:number;id?:string;testing:number|null;firstFive?:number;slot?:number;forty?:number;vertical?:number}
 type Club = {dt:string;team:string;player_name:string;gsis_id:string;pos_grp:string;pos_abb:string;pos_slot:string;pos_rank:string}
@@ -119,7 +119,7 @@ export function Draft(){
       <p>{tr('Position value: median pick in the previous five classes with at least five selections. Lower means earlier.','位置价值：前五届至少五次入选的同位置顺位中位数，越低越靠前。')}
         {usage&&(' '+club+' · '+(year-1)+' · '+tr('Fit proxy: positional share of pass attempts (QB) or carries plus targets (backs and receivers) per offensive play. Not a player grade.','适配参考：每档进攻中该位置的传球出手（四分卫）或冲球及接球目标占比，不代表个人能力。'))}</p>
       <div className="tablewrap" tabIndex={0}><table><thead><tr>{[tr('Player','球员'),tr('Pos','位置'),tr('College','学校'),tr('40 yd','40 码'),tr('Vertical','纵跳'),tr('Test %ile','体测百分位'),tr('Position value','位置价值'),...(usage?[club+' '+tr('usage','使用率')]:[]),...(reveal?[tr('Pick','顺位'),tr('Club','球队'),tr('Years','年数'),tr('Slot baseline','顺位基准'),tr('Years vs. slot','超出基准年数')]:[])].map(title=><th key={title}>{title}</th>)}</tr></thead><tbody>
-        {filtered.map((row,index)=><tr key={index}><td>{reveal&&row.id?<button className="text" onClick={()=>open(row.id!)}>{find.has(row.id)&&<Emblem row={find.get(row.id)!}/>}{row.name}</button>:row.name}</td><td>{row.pos}</td><td>{row.school||'—'}</td><td>{fmt(row.forty,2)}</td><td>{fmt(row.vertical,1)}</td><td className="gold">{fmt(row.testing)}</td><td>{fmt(capital[row.pos],1)}</td>{usage&&<td>{pct(usage[row.pos])}</td>}
+        {filtered.map((row,index)=><tr key={index}><td>{reveal&&row.id?<button className="text" onClick={()=>open(row.id!)}>{find.has(row.id)&&<Emblem row={find.get(row.id)!}/>}{row.name}{find.has(row.id)&&<TierBadge tier={tierAt(find.get(row.id)!)} compact/>}</button>:row.name}</td><td>{row.pos}</td><td>{row.school||'—'}</td><td>{fmt(row.forty,2)}</td><td>{fmt(row.vertical,1)}</td><td className="gold">{fmt(row.testing)}</td><td>{fmt(capital[row.pos],1)}</td>{usage&&<td>{pct(usage[row.pos])}</td>}
           {reveal&&<><td>{fmt(row.pick)}</td><td>{row.team||'—'}</td><td>{fmt(row.firstFive)}</td><td>{fmt(row.slot,1)}</td><td>{row.firstFive!=null&&row.slot!=null?fmt(row.firstFive-row.slot,1):'—'}</td></>}</tr>)}
       </tbody></table></div></>}
     </section>
@@ -153,7 +153,7 @@ export function Depth(){
       const rank=(row:Club)=>changes[id(row)]??(Number(row.pos_rank)||1)
       return <section className="panel stack" key={group}><h2>{group}</h2><div className="tablewrap"><table><thead><tr><th>{tr('Role','位置')}</th><th>{tr('Player','球员')}</th><th>{tr('Rank','排名')}</th><th>{tr('Opportunity proxy','机会占比估算')}</th></tr></thead><tbody>{groupRows.map((row,index)=>{
         const weight=groupRows.filter(other=>other.pos_abb===row.pos_abb&&other.pos_slot===row.pos_slot).reduce((total,peer)=>total+1/rank(peer),0)
-        return <tr key={index}><td>{row.pos_abb}</td><td>{find.has(row.gsis_id)?<button className="text" onClick={()=>open(row.gsis_id)}><Emblem row={find.get(row.gsis_id)!}/>{row.player_name}</button>:row.player_name}</td><td>{local?<select aria-label={row.player_name} value={rank(row)} onChange={event=>setChanges({...changes,[id(row)]:Number(event.target.value)})}>{Array.from({length:Math.max(8,rank(row))},(_,slot)=><option key={slot}>{slot+1}</option>)}</select>:rank(row)}</td><td>{pct(1/rank(row)/weight)}</td></tr>
+        return <tr key={index}><td>{row.pos_abb}</td><td>{find.has(row.gsis_id)?<button className="text" onClick={()=>open(row.gsis_id)}><Emblem row={find.get(row.gsis_id)!}/>{row.player_name}<TierBadge tier={tierAt(find.get(row.gsis_id)!)} compact/></button>:row.player_name}</td><td>{local?<select aria-label={row.player_name} value={rank(row)} onChange={event=>setChanges({...changes,[id(row)]:Number(event.target.value)})}>{Array.from({length:Math.max(8,rank(row))},(_,slot)=><option key={slot}>{slot+1}</option>)}</select>:rank(row)}</td><td>{pct(1/rank(row)/weight)}</td></tr>
       })}</tbody></table></div></section>
     })}
   </article>

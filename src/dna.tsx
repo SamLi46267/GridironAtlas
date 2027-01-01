@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {ArrowLeft, ArrowRight, Download, Pause, Play, RotateCcw} from 'lucide-react'
-import {card, Emblem, fmt, pct, ReviewButton, useAtlas} from './data'
+import {card, Emblem, TierBadge, tierAt, fmt, pct, ReviewButton, useAtlas} from './data'
 
 const roles = ['QB','RB','FB','WR','TE','OT','G','C','EDGE','DT','LB','CB','S','K','P','LS','KR','PR']
 const discovery = [
@@ -187,7 +187,7 @@ export function FootballDNA(){
       </div>
       {traits.map((value,slot)=><label key={slot}>{traitNames[slot]} · {pct(value/total)}<progress max={total} value={value}/></label>)}
       <p>{tr('Illustrative comparisons use participation, peak output and longevity, not measured personality or a prediction of ability.','相似球员依据出场、巅峰数据和生涯长度匹配，不代表真实性格或能力预测。')}</p>
-      {matches.map(({row})=><button key={row.id} onClick={()=>open(row.id)}><Emblem row={row}/>{row.name} · {row.first}–{row.last}</button>)}
+      {matches.map(({row})=><button key={row.id} onClick={()=>open(row.id)}><Emblem row={row}/>{row.name} · {row.first}–{row.last}<TierBadge tier={tierAt(row)} compact/></button>)}
       <button onClick={()=>card('Football DNA',role+'   /   '+length,[...traits.map((value,slot)=>traitNames[slot]+'    '+pct(value/total)),matches[0]?.row.name||'—'])}><Download/>{tr('Export scouting card','导出球探卡')}</button>
       <ReviewButton title={tr('Analyze my Football DNA','分析我的橄榄球 DNA')} evidence={{
         task:'quiz',role,roleSource:override?'chosen':'discovered',assignment:assignments[role][lang],length,era,
