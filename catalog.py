@@ -4,6 +4,7 @@ import sqlite3
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from hashlib import sha256
+from statistics import median
 from ingest import DB, ROOT, STATS, load, number
 
 SITE = ROOT / "site" / "data"
@@ -20,44 +21,83 @@ ROLES = {
 }
 
 
-def season_tiers(roster, bios):
+OPPORTUNITIES = {
+    "passing_yards": "attempts", "rushing_yards": "carries", "receiving_yards": "targets",
+    "fg_made": "fg_att", "pt_yards": "pt_att", "kickoff_return_yards": "kickoff_returns",
+    "punt_return_yards": "punt_returns", "def_sacks": "games", "def_tackles_solo": "games",
+    "def_pass_defended": "games",
+}
+
+
+def midranks(values):
+    ordered = sorted(values)
+    return [bisect_left(ordered, value) + bisect_right(ordered, value) for value in values]
+
+
+def production_level(percentile):
+    return 1 + bisect_right((45, 70, 85, 95), percentile)
+
+
+def season_tiers(roster):
     cohorts = defaultdict(list)
-    metrics = {metric for metric, scale in ROLES.values()} | {"offense_snaps", "defense_snaps", "st_snaps", "appearances", "games", "active_weeks"}
     for history in roster.values():
         for row in history:
-            for metric, value in row["stats"].items():
-                if metric in metrics:
-                    cohorts[row["year"], row["pos"], metric].append(value)
-    for values in cohorts.values():
-        values.sort()
-    for key, history in roster.items():
-        for row in history:
-            pos, stats = row["pos"], row["stats"]
-            production = ROLES[pos][0]
-            snaps = ("offense_snaps",) if pos in ("QB", "RB", "FB", "WR", "TE", "OT", "G", "C", "OL") else (
-                ("st_snaps",) if pos in ("K", "P", "LS", "KR", "PR", "ST") else ("defense_snaps",) if pos != "OTHER" else ())
             row["tier"] = dict(level=0)
-            for metric in (production, *snaps, "appearances", "games", "active_weeks"):
-                values = cohorts.get((row["year"], pos, metric), ())
-                if metric not in stats or len(values) < 12:
-                    continue
-                amount = stats[metric]
-                percentile = (bisect_left(values, amount) + bisect_right(values, amount)) * 50 / len(values)
-                games = max(stats.get("games", 0), stats.get("appearances", 0), stats.get("active_weeks", 0))
-                limited = games < 6
-                if metric == production:
-                    if values[-1] <= 0:
-                        continue
-                    level = 1 if amount <= 0 else 5 if percentile >= 95 else 4 if percentile >= 85 else 3 if percentile >= 70 else 2 if percentile >= 45 else 1
-                    if limited:
-                        level = min(level, 2)
-                else:
-                    level = 2 if amount > 0 and (percentile >= 50 or metric in ("games", "appearances", "active_weeks") and amount >= 8) else 1
-                row["tier"] = dict(level=level, basis=metric, percentile=round(percentile, 1), peers=len(values),
-                                   workload=metric != production, limited=limited)
-                if row is history[0] and (row["year"] > 1991 or bios[key].get("draft") == 1991) and games > 0:
-                    row["tier"]["rookie"] = 1 if level == 5 else 2 if level >= 3 else 3 if level == 2 else 4 if percentile >= 30 and not limited else 5
+            stats = row["stats"]
+            games = stats.get("appearances", stats.get("games", 0))
+            if games > 0:
+                cohorts[row["year"], row["pos"]].append((row, games, row is history[0]))
+
+    for (_, pos), peers in cohorts.items():
+        production = ROLES[pos][0]
+        opportunity = OPPORTUNITIES.get(production)
+        if pos in ("QB", "RB", "FB", "WR", "TE", "OT", "G", "C", "OL"):
+            snaps = "offense_snaps"
+        elif pos in ("K", "P", "LS", "KR", "PR", "ST"):
+            snaps = "st_snaps"
+        else:
+            snaps = "defense_snaps" if pos != "OTHER" else None
+
+        for metric in (production, snaps, "appearances", "games"):
+            if all(row["tier"]["level"] for row, *_ in peers):
                 break
+            if not metric or metric == "roster":
+                continue
+            workload = metric != production
+            required = metric if workload else opportunity
+            group = [entry for entry in peers if metric in entry[0]["stats"] and entry[0]["stats"].get(required, 0) > 0]
+            if len(group) < 12:
+                continue
+            volume = [row["stats"][metric] for row, *_ in group]
+            ranks = midranks(volume)
+            if not workload:
+                if max(volume) <= 0:
+                    continue
+                attempts = [row["stats"][opportunity] for row, *_ in group]
+                floor = median(attempts)
+                rates = midranks([amount / max(count, floor) for amount, count in zip(volume, attempts)])
+                ranks = midranks([7 * total + 3 * rate for total, rate in zip(ranks, rates)])
+            for (row, games, first), rank, amount in zip(group, ranks, volume):
+                if row["tier"]["level"]:
+                    continue
+                percentile = 50 * rank / len(group)
+                limited = games < 6
+                if workload:
+                    minimum = 50 if snaps == "st_snaps" else 200
+                    enough_snaps = snaps not in row["stats"] or row["stats"][snaps] >= minimum
+                    level = 2 if games >= 8 and enough_snaps and percentile >= 50 else 1
+                else:
+                    level = production_level(percentile) if amount > 0 and not limited else 1
+                tier = dict(level=level, basis=metric, percentile=percentile, peers=len(group),
+                            workload=workload, limited=limited)
+                if not workload:
+                    tier.update(per=opportunity, floor=floor)
+                if first:
+                    if row.get("experience") == 0:
+                        tier["rookie"] = 1 if level == 5 else 2 if level >= 3 else 3 if level == 2 else 4 if percentile >= 30 and not limited else 5
+                    else:
+                        tier["debut"] = True
+                row["tier"] = tier
 
 
 ALIASES = {
@@ -153,11 +193,14 @@ def catalog():
                 snap = snaps.get(key) or snaps.get("pfr:" + row["pfr_id"])
                 if snap:
                     raw.update(dict(zip(("appearances", "offense_snaps", "defense_snaps", "st_snaps"), snap)))
-                teams = sorted({entry["team"] for entry in entries})
+                teams = [row["team"], *sorted({entry["team"] for entry in entries} - {row["team"]})]
                 record = dict(year=year, pos=pos, team=row["team"], teams=teams, number=row["jersey_number"],
                               status=row["status"], stats=raw, active=int(bool(line) or bool(weeks.get(key)) or row["status"] in ACTIVE))
                 if row["birth_date"][:4].isdigit():
                     record["age"] = year - int(row["birth_date"][:4])
+                if not roster[key]:
+                    experience = (number(entry["years_exp"]) for entry in entries)
+                    record["experience"] = max((value for value in experience if value is not None), default=None)
                 roster[key].append(record)
                 seasons[key] = row
             audit.append(dict(year=year, rows=len(records), players=len(groups), teams=len({r["team"] for r in records}),

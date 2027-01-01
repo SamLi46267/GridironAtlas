@@ -3,6 +3,7 @@ import os
 import sqlite3
 import sys
 from hashlib import sha256
+from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import quote, urlsplit
 from urllib.request import urlopen
@@ -49,8 +50,19 @@ def check():
     output("publish", "true")
 
 
+def previous_preview(name):
+    try:
+        with urlopen(BASE + "previews/portraits/" + name + ".jpg", timeout=8) as response:
+            image = response.read(4_000_000)
+            if image.startswith(b"\xff\xd8\xff") and image.endswith(b"\xff\xd9"):
+                return image
+    except (OSError, HTTPException) as error:
+        print(f"::warning::Could not retrieve {name}: {error}")
+    return None
+
+
 def preview():
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import TimeoutError as PhotoTimeout, sync_playwright
 
     raw = (SITE / "data/index.json").read_bytes()
     index = json.loads(raw)
@@ -64,8 +76,12 @@ def preview():
                         and len(row["years"]) >= 4 and (row["value"] or 0) > 0),
                        key=lambda row: (row["value"], row["name"]))
     middle = (len(receivers) - 1) // 2
-    representative = receivers[min((i for i, row in enumerate(receivers) if row.get("photo")), key=lambda i: abs(i - middle))]
-    pictured = [row for row in receivers if row.get("photo") and row != representative]
+    representative = receivers[min((i for i, row in enumerate(receivers) if row.get("photo")),
+                                   key=lambda index: abs(index - middle), default=middle)]
+    others = [row for row in receivers if row != representative]
+    pictured = [row for row in others if row.get("photo")]
+    if len(pictured) < 2:
+        pictured = others
     print("Cover:", representative["name"], "receiving yards:", representative["value"], "of", len(receivers))
     folder = SITE / "previews" / "portraits"
     folder.mkdir(parents=True, exist_ok=True)
@@ -97,48 +113,69 @@ def preview():
             def click(name):
                 page.get_by_role("button", name=name, exact=True).click()
 
-            def capture(name, selector):
+            def capture(name, selector, *photos):
                 page.locator(selector).first.wait_for()
-                page.screenshot(path=folder / (name + ".jpg"), quality=90, animations="disabled")
+                path = folder / (name + ".jpg")
+                if photos:
+                    try:
+                        page.wait_for_function(
+                            """checks => checks.every(([selector, count]) =>
+                                [...document.querySelectorAll(selector)].filter(img => {
+                                    const rect = img.getBoundingClientRect()
+                                    return img.naturalWidth > 0 && rect.top >= 0 && rect.bottom <= innerHeight
+                                }).length >= count)""", arg=photos, timeout=8000)
+                    except PhotoTimeout:
+                        previous = previous_preview(name)
+                        if previous:
+                            path.write_bytes(previous)
+                            print(f"::warning::Photos unavailable for {name}; retained published preview")
+                            return
+                        print(f"::warning::No prior {name} preview available; using team graphics")
+                    else:
+                        print(f"Verified {name} portraits")
+                page.screenshot(path=path, quality=90, animations="disabled")
 
-            def portraits(selector, count=1):
-                page.wait_for_function(
-                    "(args) => [...document.querySelectorAll(args[0])].filter(img => img.naturalWidth > 0 && img.getBoundingClientRect().top >= 0 && img.getBoundingClientRect().bottom <= innerHeight).length >= args[1]",
-                    arg=[selector, count], timeout=30000)
-
-            page.goto(BASE + "?player=" + quote(representative["id"]))
+            hero = (".hero .portrait.loaded", 1)
+            directory = (".directory .headshot.loaded", 3)
+            table = ("tbody .headshot.loaded", 1)
+            page.goto(BASE + "?player=" + quote(representative["id"]), wait_until="domcontentloaded")
             page.get_by_role("heading", name=representative["name"], exact=True).wait_for()
             assert page.get_by_text("Web edition", exact=True).count() == 1
             assert page.get_by_role("button", name="AI workspace", exact=True).count() == 1
-            portraits(".hero .portrait.loaded")
-            portraits(".directory .headshot.loaded", 3)
             page.locator(".hero .tier").first.wait_for()
-            print("Cover portrait and directory headshots: loaded")
             click("10Y")
-            capture("explorer", ".curve")
+            capture("explorer", ".curve", hero, directory)
             page.get_by_label("Player hierarchy").select_option("5")
             assert page.locator(".playerrow").count() and not page.locator(".playerrow:not(:has(.tier-5))").count()
             page.get_by_label("Season", exact=True).select_option(str(index["end"]))
             page.get_by_label("Player hierarchy").select_option("rookie")
             page.locator(".playerrow .rookie").first.wait_for()
             assert not page.locator(".playerrow:not(:has(.rookie))").count()
-            portraits(".directory .headshot.loaded", 3)
-            rookie = page.locator(".playerrow:has(.headshot.loaded)").first
+            rookie = page.locator(".playerrow").first
             rookie_name = rookie.locator("strong").inner_text()
             rookie.click()
             page.get_by_role("heading", name=rookie_name, exact=True).wait_for()
-            portraits(".hero .portrait.loaded")
-            capture("rookies", ".playerrow .rookie")
-            page.goto(BASE + "?player=" + quote(representative["id"]))
+            capture("rookies", ".playerrow .rookie", hero, directory)
+            page.get_by_label("Player hierarchy").select_option("")
+            page.get_by_label("Season", exact=True).select_option("2020")
+            page.get_by_placeholder("Filter by name").fill("Derrick Henry")
+            henry = page.locator(".playerrow").filter(has_text="Derrick Henry")
+            assert henry.locator(".emblem span").text_content() == "TEN"
+            henry.click()
+            page.get_by_role("heading", name="Derrick Henry", exact=True).wait_for()
+            assert "Tennessee Titans" in page.locator(".hero .position").inner_text()
+            detail = page.locator(".hero-tiers").inner_text()
+            assert "Selected 2020" in detail and "Latest" in detail and "Career peak" in detail
+            assert "2,027" in page.locator(".metrics").inner_text()
+            page.goto(BASE + "?player=" + quote(representative["id"]), wait_until="domcontentloaded")
             page.get_by_role("heading", name=representative["name"], exact=True).wait_for()
-            portraits(".hero .portrait.loaded")
             click("10Y")
             click("Settings")
             click("Daylight")
-            capture("themes", ".palette")
+            capture("themes", ".palette", hero)
             page.get_by_label("Show player photos").uncheck()
             click("Close")
-            page.reload()
+            page.reload(wait_until="domcontentloaded")
             page.locator(".hero .helmet").wait_for()
             assert page.locator("html").get_attribute("data-theme") == "day"
             assert not page.locator(".portrait,.headshot").count()
@@ -149,36 +186,31 @@ def preview():
             click("What-If")
             click("More volume +25%")
             assert not page.get_by_role("button", name="Run simulation").count()
-            portraits(".hero .portrait.loaded")
-            capture("scenario", ".chartpanel")
+            capture("scenario", ".chartpanel", hero)
             click("Season log")
-            portraits(".hero .portrait.loaded")
-            capture("seasons", "tbody tr")
+            capture("seasons", "tbody tr", hero)
             page.locator(".hero").get_by_role("button", name="Compare", exact=True).click()
             page.locator(".comparison h2").wait_for()
             for other in (pictured[len(pictured) // 3], pictured[2 * len(pictured) // 3]):
                 page.get_by_placeholder("Search for a player to add").fill(other["name"])
                 page.get_by_role("button", name=f"{other['name']} · WR · {other['team']}", exact=True).click()
-            portraits(".comparison .headshot.loaded", 3)
-            capture("comparison", ".comparison section:nth-child(3)")
+            capture("comparison", ".comparison section:nth-child(3)", (".comparison .headshot.loaded", 3))
             click("Custom prospect")
             capture("prospect", "tbody tr")
             click("Draft board")
             page.get_by_label("Draft year").select_option(str(index["latestDraft"]))
             page.get_by_label("Team fit", exact=True).select_option("KC")
             click("Reveal outcomes")
-            portraits("tbody .headshot.loaded")
-            capture("draft", "tbody tr")
+            capture("draft", "tbody tr", table)
             click("Depth charts")
-            portraits("tbody .headshot.loaded")
-            capture("depth", "tbody tr")
+            capture("depth", "tbody tr", table)
             click("Football DNA")
             page.get_by_label("Question", exact=True).select_option("10")
             capture("playbook", ".play svg")
             click("Model lab")
             capture("models", ".weight")
             page.locator(".replay").scroll_into_view_if_needed()
-            capture("replay", ".replay tbody tr")
+            capture("replay", ".replay tbody tr", (".replay .headshot.loaded", 1))
             click("Player explorer")
             click("3Y")
             click("AI prediction")

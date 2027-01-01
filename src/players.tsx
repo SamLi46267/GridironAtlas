@@ -2,7 +2,7 @@ import {useState,useEffect,useMemo} from 'react'
 import {ArrowLeftRight,Download,Search,ChevronRight,Plus,X,SlidersHorizontal,ArrowUpRight,RefreshCw} from 'lucide-react'
 import {card,colors,Emblem,Portrait,outlook,fmt,label,pct,post,ReviewButton,rosterYears,statList,teams,useAtlas,useFile,Waiting,TierBadge,tierAt,tierLabels,type Path,type Profile,type Row} from './data'
 
-function Helmet({row}:{row:Row}){
+function Helmet({row}:{row:Pick<Row,'team'|'number'>}){
   const paint=colors[row.team]||'#3e8493'
   return <svg className="helmet" viewBox="0 0 380 250" aria-hidden="true">
     <defs>
@@ -69,7 +69,7 @@ export function Player({leaders}:{leaders:Row[]}){
           <select aria-label={tr('Season','赛季')} value={year} onChange={event=>setYear(event.target.value)}><option value="">{tr('Year','赛季')}</option>{data.boards.filter(season=>season<=data.end).map(season=><option key={season}>{season}</option>)}</select>
         </div>
         <select aria-label={tr('Player hierarchy','球员等级')} value={tierFilter} onChange={event=>{setTierFilter(event.target.value);setCount(60)}}>
-          <option value="">{tr('All tiers','全部等级')}</option>
+          <option value="">{tr('Production & workload tiers','产量与工作量等级')}</option>
           <option value="rookie">{tr('Rookie ladder','新秀榜')}</option>
           {[5,4,3,2,1,0].map(level=><option key={level} value={level}>{tierLabels[level][cn?1:0]}</option>)}
         </select>
@@ -77,13 +77,13 @@ export function Player({leaders}:{leaders:Row[]}){
       <div className="scrollrows">{shown.map(row=>{
         const season=year?row.years.indexOf(Number(year)):row.years.length-1
         return <button key={row.id} className={'playerrow '+(row.id===current.id?'on':'')} onClick={()=>open(row.id)}>
-          <Emblem row={row}/><span className="player-meta"><strong>{row.name}</strong><small>{row.roles[season]} · {row.teams[season].join('/')} · {row.years[season]}</small><TierBadge tier={tierAt(row,Number(year))} compact/></span><ChevronRight/>
+          <Emblem row={row} team={year?team||row.teams[season][0]:row.team}/><span className="player-meta"><strong>{row.name}</strong><small>{row.roles[season]} · {row.teams[season].join('/')} · {row.years[season]}</small><TierBadge tier={tierAt(row,Number(year))} compact/></span><ChevronRight/>
         </button>
       })}
       {rows.length>count&&<button className="more" onClick={()=>setCount(count+60)}>{tr('Show more','显示更多')}</button>}
       {!rows.length&&<button onClick={()=>{setPos('');setTeam('');setYear('');setQuery('');setTierFilter('')}}>{tr('No results · Clear filters','无匹配 · 清空筛选')}</button>}</div>
     </section>
-    {profile&&profile.version===data.version?<Detail key={profile.id} profile={profile}/>:<Waiting error={error||!!value}/>}
+    {profile&&profile.version===data.version?<Detail key={profile.id} profile={profile} year={Number(year)} team={team}/>:<Waiting error={error||!!value}/>}
   </div>
 }
 
@@ -114,7 +114,7 @@ function Curve({profile,path,horizon,metric,component}:{profile:Profile;path:num
   </svg><div className="legend"><span>{tr('Observed','实际')}</span><span>{tr('Projection','预测')}</span>{!survival&&component===2&&<span>{tr('10–90% range','10–90% 区间')}</span>}</div></div>
 }
 
-function Detail({profile}:{profile:Profile}){
+function Detail({profile,year,team}:{profile:Profile;year:number;team:string}){
   const {current:row,cn,tr,compare,local,data,go}=useAtlas()
   const [tab,setTab]=useState(0)
   const [horizon,setHorizon]=useState(5)
@@ -125,7 +125,15 @@ function Detail({profile}:{profile:Profile}){
   const [busy,setBusy]=useState(false)
   const [component,setComponent]=useState(2)
   const latest=profile.history.at(-1)!
-  const best=profile.history.reduce((peak,season)=>(season.tier?.level||0)>(peak.tier?.level||0)?season:peak,latest)
+  const selected=profile.history.find(season=>season.year===year)??latest
+  const club=year&&selected.teams.includes(team)?team:selected.team
+  const rated=profile.history.filter(season=>season.tier?.level)
+  const lastRated=rated.at(-1)
+  const best=rated.length?rated.reduce((peak,season)=>{
+    const difference=season.tier.level-peak.tier.level||Number(peak.tier.workload)-Number(season.tier.workload)||
+      season.tier.percentile!-peak.tier.percentile!
+    return difference>=0?season:peak
+  }):null
   const [weeks,setWeeks]=useState(latest.stats.active_weeks??12)
   const [target,setTarget]=useState('')
   const weeksOnly=(row.value??0)<=0
@@ -138,7 +146,7 @@ function Detail({profile}:{profile:Profile}){
     metric===production&&!roster?[chance,low!,median!,high!,...parts.slice(data.methods.length)]:
     [chance,lowWeeks,medianWeeks,highWeeks,...parts.slice(0,data.methods.length)])
   const result=curve[horizon-1]
-  const line=statList(row.pos)
+  const line=statList(selected.pos)
   const log=[...line,'active_weeks']
   const settings=weeksOnly?{active_weeks:weeks}:{opportunity:sliders[0]/100,efficiency:sliders[1]/100,availability:sliders[2]/100}
   const readout=(value:number)=>roster?pct(value):fmt(value,1)
@@ -146,9 +154,9 @@ function Detail({profile}:{profile:Profile}){
   const presets=[tr('Baseline','基准'),...(weeksOnly?data.weekPresets.map(count=>count+' '+label('active_weeks',cn)):[tr('More volume +25%','机会 +25%'),tr('Lower volume −25%','机会 −25%'),tr('Efficiency +15%','效率 +15%'),tr('Missed season','赛季缺席')])]
   const heading=label(metric,cn)
   function share(){
-    card(row.name,row.pos+'  /  '+row.team+'  /  '+row.first+'–'+row.last,[
-      ...line.map(stat=>label(stat,cn)+'    '+fmt(latest.stats[stat],1)),
-      '+'+horizon+'   '+heading+'    '+readout(point),
+    card(row.name,selected.pos+'  /  '+selected.teams.join('/')+'  /  '+selected.year,[
+      ...line.map(stat=>label(stat,cn)+'    '+fmt(selected.stats[stat],1)),
+      (row.last+horizon)+'   '+heading+'    '+readout(point),
       tr('Roster probability','留队概率')+'    '+pct(result[0])+'    ·    '+data.version])
   }
   async function run(){
@@ -158,16 +166,22 @@ function Detail({profile}:{profile:Profile}){
   }
   return <article className="detail">
     <section className="hero">
-      <div className="yard"/><Helmet row={row}/><Portrait row={row} large/>
+      <div className="yard"/><Helmet row={{team:club,number:selected.number}}/><Portrait row={row} large/>
       <div className="heroText">
-        <div className="position"><span>{row.pos}</span>{teams[row.team]||row.team}{Number(row.number)>0?'  ·  #'+row.number:''}</div>
+        <div className="position"><span>{selected.pos}</span>{teams[club]||club}{Number(selected.number)>0?'  ·  #'+selected.number:''}</div>
         <h1>{row.name}</h1>
-        <div className="hero-tiers"><TierBadge tier={latest.tier}/>{(best.tier?.level||0)>(latest.tier?.level||0)&&<span className="career-tier">{tr('Best observed','历史最佳')} {best.year} <TierBadge tier={best.tier} compact/></span>}</div>
-        <p>{[profile.college,row.age?tr('Age ','年龄 ')+row.age:null,profile.pick?profile.draft+' '+tr('Pick #','顺位 ')+profile.pick:row.first+'–'+row.last].filter(Boolean).join('   /   ')}</p>
+        <div className="hero-tiers">
+          <span className="career-tier">{selected===latest?tr('Latest','最近'):tr('Selected','所选')} {selected.year}<TierBadge tier={selected.tier}/></span>
+          {selected!==latest&&<span className="career-tier">{tr('Latest','最近')} {latest.year} · {latest.team}<TierBadge tier={latest.tier} compact/></span>}
+          {lastRated&&lastRated!==latest&&lastRated!==selected&&<span className="career-tier">{tr('Last rated','最近评级')} {lastRated.year}<TierBadge tier={lastRated.tier} compact/></span>}
+          {best&&<span className="career-tier">{tr('Career peak','生涯巅峰')} {best.year}{best!==selected&&best!==latest&&best!==lastRated&&<TierBadge tier={best.tier} compact/>}</span>}
+        </div>
+        <p>{[profile.college,selected.age?tr('Age ','年龄 ')+selected.age:null,profile.pick?profile.draft+' '+tr('Pick #','顺位 ')+profile.pick:row.first+'–'+row.last].filter(Boolean).join('   /   ')}</p>
         <div className="actions"><button className="primary" onClick={()=>compare(row.id)}><ArrowLeftRight/>{tr('Compare','对比')}</button><button onClick={share}><Download/>{tr('Scouting card','球探卡')}</button></div>
       </div>
     </section>
-    <section className="metrics">{line.map(stat=><div key={stat}><small>{label(stat,cn)}</small><strong>{fmt(latest.stats[stat],1)}</strong><span>{row.last} {tr('season','赛季')}</span></div>)}</section>
+    <section className="metrics">{line.map(stat=><div key={stat}><small>{label(stat,cn)}</small><strong>{fmt(selected.stats[stat],1)}</strong><span>{selected.year} {tr('season','赛季')}</span></div>)}</section>
+    {selected!==latest&&<small>{tr('Forecasts and comparisons use the latest roster season: ','预测与对比基于最近在册赛季：')}{latest.year} · {latest.pos} · {latest.team}</small>}
     <div className="tabs">{[tr('Career forecast','生涯预测'),tr('What-If','情景模拟'),tr('Season log','赛季数据')].map((name,index)=><button key={name} className={tab===index?'active':''} onClick={()=>{setTab(index);setComponent(2)}}>{name}</button>)}</div>
     {tab===2?<section className="panel tablewrap" tabIndex={0}><table><thead><tr><th>{tr('Season','赛季')}</th><th>{tr('Team','球队')}</th><th>{tr('Role','位置')}</th><th>{tr('Tier','等级')}</th>{log.map(stat=><th key={stat}>{label(stat,cn)}</th>)}</tr></thead>
       <tbody>{[...profile.history].reverse().map(rec=><tr key={rec.year}><td>{rec.year}</td><td>{rec.teams.join('/')}</td><td>{rec.pos}</td><td><TierBadge tier={rec.tier} compact/></td>{log.map(stat=><td key={stat}>{fmt(rec.stats[stat],1)}</td>)}</tr>)}</tbody></table></section>:<>

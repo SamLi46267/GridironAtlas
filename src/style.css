@@ -119,7 +119,7 @@ kbd{margin-left:auto;border:1px solid var(--edge);padding:3px 6px;border-radius:
 .tier-0{border-style:dashed}
 .rookie{border-style:dashed}
 .hero-tiers{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.hero-tiers .tier{font-size:12px;padding:3px 9px}
+.hero-tiers .tier{font-size:12px;padding:3px 9px;white-space:normal}
 .career-tier{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:11px;flex-wrap:wrap}
 .playerrow .tiergroup,.comparison .tiergroup{justify-self:start}
 .playerrow svg{margin-left:auto;width:16px;color:var(--muted)}

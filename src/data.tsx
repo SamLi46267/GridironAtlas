@@ -2,11 +2,11 @@ import {createContext, useContext, useEffect, useState} from 'react'
 
 export type Row = {
   photo?:string|null;
-  tiers:Tier[];
+  grades:([level:number, thousandths:number, rookie:number, workload:number, limited:number] | null)[];
   id:string; name:string; pos:string; team:string; first:number; last:number; unit:string; value:number|null; peak:number|null;
   games:number|null; number:string; status:string; teams:string[][]; roles:string[]; returns:Record<string,number[]>; years:number[]; age?:number; kick:number; punt:number; chance:number
 }
-export type Tier = {level:number; basis?:string; percentile?:number; peers?:number; workload?:boolean; limited?:boolean; rookie?:number}
+export type Tier = {level:number; basis?:string; percentile?:number; peers?:number; per?:string; floor?:number; workload?:boolean; limited?:boolean; rookie?:number; debut?:boolean}
 export type Season = {year:number; age?:number; team:string; teams:string[]; pos:string; number:string; status:string; stats:Record<string,number>; active:number; tier:Tier}
 export type Path = [roster:number,lowWeeks:number,weeks:number,highWeeks:number,low:number|null,median:number|null,high:number|null,...models:number[]][]
 export const rosterYears=(path:Path)=>path.reduce((sum,step)=>sum+step[0],0)
@@ -47,6 +47,7 @@ export const colors:Record<string,string> = {
 }
 const labels:Record<string,[string,string]> = {
   active_weeks:['Active game weeks','比赛周激活次数'],
+  kickoff_returns:['Kick returns','开球回攻次数'],punt_returns:['Punt returns','弃踢回攻次数'],
   passing_yards:['Passing yards','传球码数'],rushing_yards:['Rushing yards','冲球码数'],receiving_yards:['Receiving yards','接球码数'],
   roster:['Roster retention','留队概率'],def_sacks:['Sacks','擒杀'],def_tackles_solo:['Solo tackles','单人擒抱'],
   def_pass_defended:['Passes defended','破坏传球'],fg_made:['Field goals made','射门命中'],pt_yards:['Punt yards','弃踢码数'],
@@ -59,16 +60,27 @@ const labels:Record<string,[string,string]> = {
 export const label = (stat:string,cn:boolean) => labels[stat]?.[cn?1:0] ?? stat
 export const tierLabels=[['Unrated','未评级'],['Reserve','替补'],['Starter','首发'],['Pro Bowl caliber','明星级'],['Star','球星'],['Superstar','超级巨星']]
 const rookieLabels=[['Elite','顶级'],['Standout','亮眼'],['Starter','首发'],['Rotation','轮换'],['Developing','培养']]
-export const tierAt=(row:Row,year?:number):Tier=>row.tiers?.[year?row.years.indexOf(year):row.years.length-1]||{level:0}
+export function tierAt(row:Row,year?:number):Tier{
+  const index=year?row.years.indexOf(year):row.years.length-1
+  const grade=row.grades?.[index]
+  if(!grade)return {level:0}
+  const [level,thousandths,rookie,workload,limited]=grade
+  return {level,percentile:thousandths/1000,rookie:rookie||undefined,workload:!!workload,limited:!!limited,debut:index===0&&!rookie}
+}
 export function TierBadge({tier,compact=false}:{tier?:Tier;compact?:boolean}){
   const {cn,tr}=useAtlas()
   const grade=tier||{level:0}
   const level=grade.level
   const name=grade.workload?(level===2?tr('Starter workload','首发工作量'):tr('Reserve workload','替补工作量')):tierLabels[level][cn?1:0]
-  const basis=grade.basis?label(grade.basis,cn):''
-  const hint=level>0?name+' · '+basis+' · '+tr('Position/season percentile','同赛季同位置百分位')+' '+fmt(grade.percentile,1)+' · n='+grade.peers+(grade.limited?' · '+tr('Limited game sample','出场样本有限'):'')+' · '+tr('Not an official award or lineup designation','非官方荣誉或首发认定'):tr('Insufficient recorded evidence','记录证据不足')
+  const method=grade.workload?name:tr('Production tier','产量等级')+' · '+name
+  const basis=grade.basis?label(grade.basis,cn):tr('See season log for evidence','详见赛季记录')
+  const rate=grade.per?tr('70% total + 30% rate','总量 70% + 效率 30%')+' · '+label(grade.per,cn)+tr(' floor ',' 下限 ')+fmt(grade.floor,1):''
+  const hint=level?[method,basis,rate,tr('Position/season percentile','同赛季同位置百分位')+' '+fmt(grade.percentile,3),
+    grade.peers&&'n='+grade.peers,grade.limited&&tr('Limited game sample','出场样本有限'),
+    tr('Not an official award or lineup designation','非官方荣誉或首发认定')].filter(Boolean).join(' · '):tr('Insufficient recorded evidence','记录证据不足')
   return <span className="tiergroup" title={hint}>
-    <span className={'tier tier-'+level}>{name}{grade.limited&&<span aria-label={tr('Limited sample','样本有限')}>*</span>}</span>
+    <span className={'tier tier-'+level}>{compact||!level?name:method}{grade.limited&&<span aria-label={tr('Limited sample','样本有限')}>*</span>}</span>
+    {grade.debut&&<span className="tier" title={tr('Rookie status not confirmed','未确认新秀资格')}>{tr('First recorded','首次记录')}</span>}
     {grade.rookie&&<span className={'tier rookie tier-'+(6-grade.rookie)} title={'R'+grade.rookie+' · '+rookieLabels[grade.rookie-1][cn?1:0]}>{'R'+grade.rookie}{compact?'':' · '+rookieLabels[grade.rookie-1][cn?1:0]}</span>}
   </span>
 }
@@ -117,8 +129,8 @@ export function Portrait({row,large=false}:{row:Row;large?:boolean}){
     src={'https://static.www.nfl.com/image/'+folder+'/f_auto,q_auto,w_'+(large?600:128)+'/league/'+identifier}
     onLoad={event=>event.currentTarget.classList.add('loaded')} onError={()=>setFailed(row.photo!)}/>
 }
-export function Emblem({row}:{row:Row}){
-  return <span className="emblem" aria-hidden="true" style={{backgroundColor:colors[row.team]||'#477490'}}><span>{row.team}</span><Portrait row={row}/></span>
+export function Emblem({row,team=row.team}:{row:Row;team?:string}){
+  return <span className="emblem" aria-hidden="true" style={{backgroundColor:colors[team]||'#477490'}}><span>{team}</span><Portrait row={row}/></span>
 }
 export function ReviewButton({evidence,title}:{evidence:Evidence;title?:string}){
   const {review,tr}=useAtlas()

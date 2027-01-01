@@ -57,6 +57,13 @@ def board_scores(boards):
     return capital
 
 
+def grade_summary(tier):
+    if not tier["level"]:
+        return None
+    return [tier["level"], int(tier["percentile"] * 1000), tier.get("rookie", 0),
+            int(tier["workload"]), int(tier["limited"])]
+
+
 def export(reuse):
     bios, roster, info = catalog()
     source_id = sha256(repr(("active-weeks-v1", info["feeds"])).encode()).hexdigest()[:14]
@@ -78,7 +85,7 @@ def export(reuse):
             temp.replace(BUNDLE)
         finally:
             temp.unlink(missing_ok=True)
-    season_tiers(roster, bios)
+    season_tiers(roster)
     save(SITE / "prospects.json", templates(models))
     print("Generating profiles", flush=True)
     curves = forecast(models, current)
@@ -104,7 +111,8 @@ def export(reuse):
                           last=last["year"], unit=bucket, value=last["stats"].get(metric), photo=bios[key].pop("photo"),
                           peak=example.get(metric), games=games or None, number=last["number"],
                           status=last["status"], teams=[row["teams"] for row in history], roles=[row["pos"] for row in history],
-                          years=[row["year"] for row in history], tiers=[row["tier"] for row in history], age=last.get("age"),
+                          years=[row["year"] for row in history], grades=[grade_summary(row["tier"]) for row in history],
+                          age=last.get("age"),
                           kick=sum(row["stats"].get("kickoff_returns", 0) for row in history),
                           punt=sum(row["stats"].get("punt_returns", 0) for row in history),
                           returns={role: years for role, years in returns.items() if years}, chance=curves[offset][0][0]))

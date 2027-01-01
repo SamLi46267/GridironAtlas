@@ -21,7 +21,7 @@
 
 [![A veteran wide receiver at the median of the eligible receiving-yard distribution](https://samli46267.github.io/GridironAtlas/previews/portraits/explorer.jpg)](https://samli46267.github.io/GridironAtlas/)
 
-The cover shows the photo-equipped receiver closest to the lower median by receiving yards among current-season wide receivers with positive receiving yards and at least three earlier roster seasons. The build selects the player from the data and waits for the actual portrait and directory headshots to load.
+The cover shows the photo-equipped receiver closest to the lower median by receiving yards among current-season wide receivers with positive receiving yards and at least three earlier roster seasons. When no eligible receiver has a photo identifier, the build selects the lower median.
 
 ## Features
 
@@ -44,7 +44,15 @@ The cover shows the photo-equipped receiver closest to the lower median by recei
 | Starter · 首发 | ≥45 |
 | Reserve · 替补 | Below 45 |
 
-Choose a season in Player Explorer to view its hierarchy; without a selected season, grades reflect each player's latest recorded season. The rookie ladder adds R1 Elite, R2 Standout, R3 Starter, R4 Rotation and R5 Developing for eligible first recorded seasons with playing evidence. Grades compare players at the same position in the same season using the position's recorded primary production metric, with ties sharing a midrank. At least 12 recorded peers are required; zero production and samples under six observed games/weeks cannot earn elite grades. Where production is unavailable, snaps or appearances support only Starter/Reserve workload labels. Unrated means insufficient evidence. These are descriptive tiers, not official awards, depth-chart assignments or predictions; forecasts are unchanged.
+Choose a year to see that season’s team, position, age, stats and grade. Profiles distinguish the selected year from the latest roster record, last rated season and career peak. Forecasts and comparisons still use the latest roster season. Open the season log and hover over a badge for the evidence behind it.
+
+**Production tiers, not overall ability.** We compare at least 12 players in the same position and season. Rank the recorded total and the rate per opportunity separately, combine those ranks (70% total, 30% rate), then rank the combined scores. Ties share the midpoint of their ranks. The rate divides the total by the greater of actual opportunities and the group median so tiny samples don’t dominate. Passing uses yards per attempt, rushing yards per carry, receiving yards per target, returns yards per return, kicking makes per attempt, punting yards per punt and defense the position’s recorded defensive stat per game. Zero or negative production and fewer than six appearances cap production at Reserve. Grades use unrounded percentiles.
+
+**Workload and missing records.** A player needs recorded appearances or games. Active weeks alone do not count. When production cannot be compared, positive role snaps, appearances or games can support a workload badge. Starter workload requires at least eight games, the 50th percentile or higher, and, when recorded, at least 200 offensive or defensive snaps or 50 special teams snaps. Other supported workloads are Reserve. Insufficient evidence is Unrated, not a low rating. These badges are not awards, lineup assignments or forecasts.
+
+**Rookie ladder.** Only a rated first recorded roster season with zero reported years of experience qualifies. R1 Elite, R2 Standout, R3 Starter, R4 Rotation and R5 Developing are descriptive bands. Prior experience or missing experience data earns a separate First recorded label, not rookie status. The directory downloads compact grade summaries; the detailed evidence loads with the player profile.
+
+选择年份后，档案显示当季球队、位置、年龄、统计和等级，预测与对比仍采用最近在册赛季。产量等级按同赛季、同位置的总量排名（70%）与效率排名（30%）综合计算，不代表综合实力。缺少产量数据时只评估工作量，证据不足则不评级。只有首次在册且经验明确为零、拥有有效评级的球员才进入新秀榜。
 
 ## Use your own AI
 
@@ -56,7 +64,7 @@ Choose a season in Player Explorer to view its hierarchy; without a selected sea
 
 ## Screenshots
 
-These previews come from the public build, with loaded player portraits verified on player screens. Select an image for the full-size view.
+Player screenshots wait for visible portraits. If photos are unavailable, the build keeps the previous published image when possible, or uses team graphics. An image outage does not block verified data updates. Select an image for the full-size view.
 
 ![Rookie ladder and player portraits](https://samli46267.github.io/GridironAtlas/previews/portraits/rookies.jpg)
 
