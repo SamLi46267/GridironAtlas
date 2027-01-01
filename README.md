@@ -1,0 +1,120 @@
+<div align="center">
+  <a href="https://samli46267.github.io/GridironAtlas/"><img src="mark.svg" width="98" height="98" alt="Open GridironAtlas"></a>
+  <h1>GridironAtlas</h1>
+  <p><strong>NFL scouting, career forecasts and draft research · 美式橄榄球球探与生涯预测</strong></p>
+  <p>React · TypeScript · FastAPI · SQLite · scikit-learn</p>
+  <p><a href="https://samli46267.github.io/GridironAtlas/"><strong>Open the website · 进入网页版</strong></a> · <a href="#screenshots">Screenshots</a> · <a href="#run-locally">Local installation</a> · <a href="#daily-updates">Daily updates</a> · <a href="#interpretation-and-evidence">Methodology</a></p>
+</div>
+
+## Choose your edition
+
+| [Public website · GitHub Pages](https://samli46267.github.io/GridironAtlas/) | [Full local edition · Self-hosted](#run-locally) |
+| --- | --- |
+| Open in a browser. No account, API key or installation. | Install once, then start the Python server on your computer. |
+| Full player index from 1991 onward. Precomputed forecasts, four What-If presets and position-specific prospect templates. | Same data pipeline, adjustable scenarios, component models, retraining and optional local AI review. |
+| Compare up to three players, explore draft classes, try Football DNA and inspect held-out results. | All public tools plus editable opportunity shares, live prospect inference and evidence export. |
+
+**公开网页版**：无需安装，直接浏览 1991 年起的球员资料、预测、选秀榜、阵容深度和战术测验。**完整本地版**：在自己的电脑上运行，可调整模型输入、重新训练、使用 Ollama 或导出分析材料。
+
+> [!IMPORTANT]
+> Use **[the public website](https://samli46267.github.io/GridironAtlas/)** to share GridironAtlas. The address `127.0.0.1:8091` points to your own computer and only works after starting the local server. 本地地址不是公开网址，需先启动本地服务。
+
+[![A veteran wide receiver at the median of the eligible receiving-yard distribution](https://samli46267.github.io/GridironAtlas/previews/explorer.jpg)](https://samli46267.github.io/GridironAtlas/)
+
+The cover shows the lower median by receiving yards among current-season wide receivers with positive receiving yards and at least three earlier roster seasons. The automated build chooses the player from the data, not a featured list.
+
+## Features
+
+- **Player Explorer** · Search with Ctrl+K or ⌘+K. Filter by season, team and role. Compare recorded stats with 1-, 3-, 5- and 10-season forecasts, or export a scouting card.
+- **Football DNA** · Choose 30, 50 or 100 questions. Start with position discovery or override your role, read animated 11-on-11 diagrams and compare with historical players.
+- **Draft and depth** · Separate pre-draft evidence from revealed outcomes. Check testing percentiles, positional value, team usage and roster opportunity.
+- **Model Lab** · Check baseline errors, component weights, interval coverage and chronological replays. Sparse positions get workload estimates rather than unsupported production grades.
+
+使用顶部语言按钮切换中英文。生涯预测分为 1、3、5、10 个赛季。预测区间并非保证，历史资料不足时只显示有数据支持的指标。球员 DNA 提供 30、50 和 100 题三种模式。
+
+## Screenshots
+
+These previews come from the public build. Select an image for the full-size view.
+
+| What-If · 情景模拟 | Season log · 赛季记录 |
+| --- | --- |
+| ![What-If](https://samli46267.github.io/GridironAtlas/previews/scenario.jpg) | ![Season log](https://samli46267.github.io/GridironAtlas/previews/seasons.jpg) |
+| **Compare arena · 球员对比** | **Custom prospect · 自定义新秀** |
+| ![Three receivers](https://samli46267.github.io/GridironAtlas/previews/comparison.jpg) | ![Prospect templates](https://samli46267.github.io/GridironAtlas/previews/prospect.jpg) |
+| **Draft board · 选秀榜** | **Depth charts · 阵容深度** |
+| ![Draft board](https://samli46267.github.io/GridironAtlas/previews/draft.jpg) | ![Depth charts](https://samli46267.github.io/GridironAtlas/previews/depth.jpg) |
+| **Football DNA · 战术测验** | **Model Lab · 模型实验室** |
+| ![Playbook](https://samli46267.github.io/GridironAtlas/previews/playbook.jpg) | ![Model evaluation](https://samli46267.github.io/GridironAtlas/previews/models.jpg) |
+
+![Historical replay comparing forecasts with actual outcomes](https://samli46267.github.io/GridironAtlas/previews/replay.jpg)
+
+## Daily updates
+
+[GitHub Actions](https://github.com/SamLi46267/GridironAtlas/actions/workflows/pages.yml) checks free nflverse feeds daily at **08:17 UTC / 16:17 Beijing time**. Runs may queue. If neither the feeds nor the source commit changed, the existing snapshot stays in place. Otherwise the runner builds models from public data, checks player coverage, forecast ranges, API parity and the web interface, then publishes only `site/`. Data becomes visible after the upstream source reports it and validation succeeds. The [release fingerprint](https://samli46267.github.io/GridironAtlas/release.json) identifies the published inputs.
+
+The GitHub repository contains source, not a copy of anyone's local database, model files or AI conversations. A hosted runner uses temporary files and GitHub's built-in Pages permissions. Manual runs are available from Actions on `main`. Advance the season in the workflow once the new year's required feeds are available.
+
+**自动更新**：每天北京时间 16:17 由 GitHub 检查公开数据，无需个人电脑开机。数据不变或发布前校验失败时保留旧版本。网页不会自动更新你的本地数据库。本地数据更新方法见下文。
+
+## Run locally
+
+Start with Python 3.13, Node.js 24 and Git. The first build downloads the open data and trains the models. These PowerShell commands are for a fresh clone:
+
+```powershell
+git clone https://github.com/SamLi46267/GridironAtlas.git
+cd GridironAtlas
+py -3.13 -m venv .venv
+$python = '.\.venv\Scripts\python.exe'
+& $python -m pip install -r requirements.txt
+& $python -B ingest.py --through 2026
+& $python -B build.py
+npm.cmd ci --no-audit --no-fund
+npm.cmd run build
+& $python -B verify.py
+& $python -B server.py
+```
+
+Open **http://127.0.0.1:8091/** after startup. On later visits, double-click **Run GridironAtlas.cmd** or rerun the last line. Press Ctrl+C to stop. On Linux or macOS use `python3.13 -m venv .venv`, `.venv/bin/python` and `npm` in place of the Windows commands.
+
+**本地安装**：先安装 Python 3.13、Node.js 24 和 Git，按顺序执行以上命令。首次运行会下载公开数据并训练模型。完成后打开本地地址，再次使用可直接运行启动脚本，按 Ctrl+C 停止服务。
+
+Load only locally generated, trusted joblib models. After a library version change, rebuild the model from the catalog. The local API listens on loopback only. Never expose it or the project root as a public server. To serve just the static version instead, run `python -m http.server 8092 --bind 127.0.0.1 --directory site` and open http://127.0.0.1:8092/. Double-clicking the HTML directly does not support fetching data.
+
+## Editions
+
+- Both: Ctrl+K search, historical rosters since 1991, season stats, adaptive career projections, three-player comparison, positional benchmarks, draft boards, depth charts, scouting card export, 30/50/100-question Football DNA and Model Lab. Use the globe for English or Simplified Chinese.
+- Static: precomputed player forecasts, four fixed What-If scenarios and four prospect templates per role. Where the primary stat has no positive volume, the presets use 17, 10, 5 or 0 active game weeks instead. The nearest prospect template is an illustration. Inputs do not run Python remotely.
+- Local: adjustable simulations, component forecasts, opportunity adjustments, prospect inference and optional Ollama analysis. Run Ollama independently on 127.0.0.1:11434 with an installed model, then enter its model name. The review is separate from model training. Exporting an evidence packet does not send it to another provider.
+- Quiz progress, language and manually added prospects are stored in that browser only. An incoming board starts empty when there are no verified public records. Add a prospect from Custom prospect. No mock prospects are inserted.
+
+## Refresh, rebuild and verify
+
+Run from this folder with the server stopped. For a data-only refresh, skip the two npm commands. In PowerShell:
+
+```powershell
+$python = '.\.venv\Scripts\python.exe'
+& $python -B ingest.py --through 2026 --refresh
+& $python -B build.py
+npm.cmd ci --no-audit --no-fund
+npm.cmd run build
+& $python -B verify.py
+```
+
+Use the most recent available roster season with all required feeds. The current snapshot treats the last year as partial and ends training one year earlier. Import uses at most two simultaneous reads. It stores only selected fields in SQLite, resumes missing files on rerun and refreshes the two latest years plus shared feeds with `--refresh`. Run `build.py --reuse` only for export-only changes when the saved model and inputs match. Frontend builds retain generated data; a new empty build directory needs both steps. Deploy only `site/` to a static host. Verify each refresh before publishing; do not upload `local/`, dependencies or private evidence packets.
+
+## Interpretation and evidence
+
+- The initial 1991–2026 snapshot (January 1, 2027 UTC) contains **19,274 identities and 82,636 player-seasons**. A roster record is not proof of a regular-season appearance. A fallback identity uses name and date of birth or team/season when no stable ID exists. That snapshot has 225 fallback keys, seven unjoined player-stat rows in 1999–2000 and 16 unjoined weekly roster summaries. Counts change with source revisions. See Model Lab → Data coverage and sources for current per-year counts, URLs and fetch dates.
+- Regular-season production stats begin in 1999, weekly rosters in 2002 and snap counts in 2012. A dash means unavailable, not zero. The 2026 schedule snapshot covers completed games through week 16. Active game weeks count distinct weeks marked ACT when the player's team played a completed regular-season game. This excludes byes. It is a workload proxy, not snaps, starts or proof of participation. Historical status coding differs across eras. The model has weekly evidence for 62,107 player-seasons, with a missingness indicator for others. Snap-based game counts and nflfastR games with a recorded stat are not interchangeable.
+- Use the metric selector above the chart to switch between production, active game weeks and roster presence. Roster probability estimates presence in the specific future season, including developmental/reserve roles or recorded activity. Expected roster seasons sum the ten annual probabilities; this does not predict a retirement date or guarantee ten consecutive seasons. Workload ranges assume roster presence. Production forecasts are conditional on observed play at the same position. If there are fewer than 35 role-specific training outcomes, the chart defaults to active game weeks. Each position uses at most one production target; the model never infers blocking quality. Unknown ages default to 25.
+- Models use shared position indicators, position-specific outcomes, historical age curves, nearest peers, ridge, two gradient-boosting variants and a last-observation baseline (age curve if missing). Weights are based on inverse calibration loss shrunk toward the pooled loss. When a component beats the weighted average component loss by more than 25% across at least 35 calibration cases, that component is used. P10/P50/P90 estimates use past residuals, pooled for small samples. These are estimates, not guarantees. The ensemble does not beat the baseline on every position and horizon.
+- Each horizon's test cohort starts that many years before the last complete season. Training ends before two calibration outcome years, themselves no later than the forecast origin. The holdout predicts 2025 in this build. Modern profile projections of past players are retrospective illustrations. Only Model Lab replays enforce the historical model cutoff. Public and local editions use the same saved outputs, with live local inference for new scenarios.
+- Draft testing scores rank 40-yard and vertical results against the same position up to the class year, when at least ten observations exist. Missing test results stay unranked; Combine data starts in 2000. Selection order and outcomes are hidden until revealed and never enter the testing score. Positional value is the median pick from up to five prior classes (minimum five picks). Years vs. slot subtracts the median first-five-year roster tenure of older draftees within 16 picks. Manual entries use the latest drafted class for testing comparisons. Not every college prospect participates or has a usable record.
+- The draft board's team fit shows offensive position usage from the season before the draft. Depth charts compare pass share and yards per target with the selected player's team. Neither estimates play-level scheme fit. Team totals use last listed team for traded players. Depth-chart opportunity is inverse rank normalized within a slot. It does not alter ability.
+- Football DNA combines ten discovery questions with role-specific assignments, situational variations and ranked choices. Similarity is an illustrative mapping of quiz tendencies to roster longevity, participation and peak production, not a professional personality assessment.
+
+## Attribution
+
+Independent project, not affiliated with the NFL or its teams. 本项目与 NFL 及其球队无隶属关系。
+
+Derived from [nflverse releases](https://github.com/nflverse/nflverse-data/releases) under the [nflverse licensing notes](https://nflverse.com/data.html) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): seasonal and weekly rosters, Lee Sharpe's game schedules, player IDs, nflfastR regular-season statistics, depth charts, and Pro Football Reference draft, Combine and snap-count records via nflverse. GridironAtlas selects, reconciles, aggregates and transforms the data. Raw upstream sites are not scraped. Draft, testing and snap feeds are used for descriptive views, not training targets. No FTN feed or player photography is included. Check upstream licensing before changing the use or distributing further.

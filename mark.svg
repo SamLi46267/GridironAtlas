@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60">
+<title>GridironAtlas</title>
+<defs>
+  <radialGradient id="gold" cx=".36" cy=".22" r=".8"><stop stop-color="#fff7c1"/><stop offset=".45" stop-color="#ffc455"/><stop offset=".8" stop-color="#db8118"/><stop offset="1" stop-color="#82420c"/></radialGradient>
+  <path id="network" d="M3 32L13 20H22L32 7H43M19 55L31 49H42L55 35V26"/>
+</defs>
+<style>
+  @media (prefers-reduced-motion:no-preference){
+    .ball{transform-origin:30px 30px;animation:rock 5s ease-in-out infinite}
+    .signal{animation:pulse 3s linear infinite}
+  }
+  @keyframes rock{50%{transform:translateY(-1.5px) rotate(5deg)}}
+  @keyframes pulse{to{stroke-dashoffset:-56}}
+</style>
+<g stroke-linecap="round" fill="none" stroke-width="2.5">
+  <use href="#network" stroke="#2493ed"/>
+  <use href="#network" stroke="#74eaff" class="signal" stroke-dasharray="5 51"/>
+</g>
+<g fill="#38adff" stroke="#123c68" stroke-width=".8"><circle cx="3" cy="32" r="2.5"/><circle cx="13" cy="20" r="3"/><circle cx="32" cy="7" r="3"/><circle cx="19" cy="55" r="2.5"/><circle cx="42" cy="49" r="3"/><circle cx="55" cy="26" r="2.5"/></g>
+<g class="ball"><g transform="rotate(-38 30 30)">
+  <path fill="url(#gold)" stroke="#ffdb87" d="M2 30Q29 -4 58 30Q29 64 2 30"/>
+  <path stroke="#924509" stroke-width="1.5" d="M3 30Q30 23 57 30" fill="none"/>
+  <path stroke="#1b2634" stroke-width="2.6" stroke-linecap="round" fill="none" d="M13 19Q17 30 13 41M47 19Q43 30 47 41M20 28H40M24 24V32M30 24V32M36 24V32"/>
+</g></g></svg>
