@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {ChevronRight,Download,ArrowUpRight,RefreshCw} from 'lucide-react'
-import {download,Emblem,fmt,label,pct,post,ReviewButton,rosterYears,useAtlas,useFile,Waiting,type Evidence,type Path,type Row} from './data'
+import {Emblem,fmt,outlook,label,pct,post,ReviewButton,rosterYears,useAtlas,useFile,Waiting,type Path,type Row} from './data'
 
 type Pick = {name:string;pos:string;school:string;team?:string;pick?:number;id?:string;testing:number|null;firstFive?:number;slot?:number;forty?:number;vertical?:number}
 type Club = {dt:string;team:string;player_name:string;gsis_id:string;pos_grp:string;pos_abb:string;pos_slot:string;pos_rank:string}
@@ -76,7 +76,7 @@ export function Prospect(){
         const row=result[year-1]
         return <tr key={year}><td>+{year}</td><td>{row.slice(1,4).map(value=>fmt(value,1)).join(' / ')}</td>{metric!=='roster'&&<td>{row[5]==null?'—':row.slice(4,7).map(value=>fmt(value,1)).join(' / ')}</td>}<td>{pct(row[0])}</td></tr>
       })}</tbody></table></div>
-      <ReviewButton evidence={{name,pos,age,games,volume,metric,result}}/></section>}
+      <ReviewButton evidence={{name,pos,age,games,volume,metric,basis:local?'live simulation':'nearest template, not individual inference',result:outlook(result)}}/></section>}
   </article>
 }
 
@@ -85,7 +85,7 @@ function manualClass(year:number):Pick[]{
 }
 
 export function Draft(){
-  const {data,tr,go,open}=useAtlas()
+  const {data,tr,go,open,find}=useAtlas()
   const [year,setYear]=useState(data.boards[0])
   const [pos,setPos]=useState('')
   const [query,setQuery]=useState('')
@@ -119,7 +119,7 @@ export function Draft(){
       <p>{tr('Position value: median pick in the previous five classes with at least five selections. Lower means earlier.','位置价值：前五届至少五次入选的同位置顺位中位数，越低越靠前。')}
         {usage&&(' '+club+' · '+(year-1)+' · '+tr('Fit proxy: positional share of pass attempts (QB) or carries plus targets (backs and receivers) per offensive play. Not a player grade.','适配参考：每档进攻中该位置的传球出手（四分卫）或冲球及接球目标占比，不代表个人能力。'))}</p>
       <div className="tablewrap" tabIndex={0}><table><thead><tr>{[tr('Player','球员'),tr('Pos','位置'),tr('College','学校'),tr('40 yd','40 码'),tr('Vertical','纵跳'),tr('Test %ile','体测百分位'),tr('Position value','位置价值'),...(usage?[club+' '+tr('usage','使用率')]:[]),...(reveal?[tr('Pick','顺位'),tr('Club','球队'),tr('Years','年数'),tr('Slot baseline','顺位基准'),tr('Years vs. slot','超出基准年数')]:[])].map(title=><th key={title}>{title}</th>)}</tr></thead><tbody>
-        {filtered.map((row,index)=><tr key={index}><td>{reveal&&row.id?<button className="text" onClick={()=>open(row.id!)}>{row.name}</button>:row.name}</td><td>{row.pos}</td><td>{row.school||'—'}</td><td>{fmt(row.forty,2)}</td><td>{fmt(row.vertical,1)}</td><td className="gold">{fmt(row.testing)}</td><td>{fmt(capital[row.pos],1)}</td>{usage&&<td>{pct(usage[row.pos])}</td>}
+        {filtered.map((row,index)=><tr key={index}><td>{reveal&&row.id?<button className="text" onClick={()=>open(row.id!)}>{find.has(row.id)&&<Emblem row={find.get(row.id)!}/>}{row.name}</button>:row.name}</td><td>{row.pos}</td><td>{row.school||'—'}</td><td>{fmt(row.forty,2)}</td><td>{fmt(row.vertical,1)}</td><td className="gold">{fmt(row.testing)}</td><td>{fmt(capital[row.pos],1)}</td>{usage&&<td>{pct(usage[row.pos])}</td>}
           {reveal&&<><td>{fmt(row.pick)}</td><td>{row.team||'—'}</td><td>{fmt(row.firstFive)}</td><td>{fmt(row.slot,1)}</td><td>{row.firstFive!=null&&row.slot!=null?fmt(row.firstFive-row.slot,1):'—'}</td></>}</tr>)}
       </tbody></table></div></>}
     </section>
@@ -153,7 +153,7 @@ export function Depth(){
       const rank=(row:Club)=>changes[id(row)]??(Number(row.pos_rank)||1)
       return <section className="panel stack" key={group}><h2>{group}</h2><div className="tablewrap"><table><thead><tr><th>{tr('Role','位置')}</th><th>{tr('Player','球员')}</th><th>{tr('Rank','排名')}</th><th>{tr('Opportunity proxy','机会占比估算')}</th></tr></thead><tbody>{groupRows.map((row,index)=>{
         const weight=groupRows.filter(other=>other.pos_abb===row.pos_abb&&other.pos_slot===row.pos_slot).reduce((total,peer)=>total+1/rank(peer),0)
-        return <tr key={index}><td>{row.pos_abb}</td><td>{find.has(row.gsis_id)?<button className="text" onClick={()=>open(row.gsis_id)}>{row.player_name}</button>:row.player_name}</td><td>{local?<select aria-label={row.player_name} value={rank(row)} onChange={event=>setChanges({...changes,[id(row)]:Number(event.target.value)})}>{Array.from({length:Math.max(8,rank(row))},(_,slot)=><option key={slot}>{slot+1}</option>)}</select>:rank(row)}</td><td>{pct(1/rank(row)/weight)}</td></tr>
+        return <tr key={index}><td>{row.pos_abb}</td><td>{find.has(row.gsis_id)?<button className="text" onClick={()=>open(row.gsis_id)}><Emblem row={find.get(row.gsis_id)!}/>{row.player_name}</button>:row.player_name}</td><td>{local?<select aria-label={row.player_name} value={rank(row)} onChange={event=>setChanges({...changes,[id(row)]:Number(event.target.value)})}>{Array.from({length:Math.max(8,rank(row))},(_,slot)=><option key={slot}>{slot+1}</option>)}</select>:rank(row)}</td><td>{pct(1/rank(row)/weight)}</td></tr>
       })}</tbody></table></div></section>
     })}
   </article>
@@ -192,35 +192,11 @@ export function Lab(){
     {data.roles[pos][0]!=='roster'&&<Score title={label(data.roles[pos][0],cn)} scores={report.production[pos]}/>}
     <section className="panel stack"><div className="line"><h2>{tr('Career replay','生涯回测')} · {rows.length}</h2><input value={query} onChange={event=>setQuery(event.target.value)} placeholder={tr('Find a player','搜索球员')}/></div>
       {!replay.value?<Waiting error={replay.error}/>:<div className="tablewrap replay" tabIndex={0}><table><thead><tr>{[tr('Player','球员'),tr('Stay %','留队率'),tr('Stayed','留队结果'),tr('Weeks forecast','激活周预测'),tr('Weeks observed','激活周实际'),tr('Production forecast','产量预测'),tr('Production observed','产量实际')].map(name=><th key={name}>{name}</th>)}</tr></thead><tbody>{rows.map(([key,line])=><tr key={key}>
-        <td><button className="text" onClick={()=>open(key)}>{find.get(key)?.name}</button></td><td>{pct(line[1])}</td><td>{line[2]?tr('Yes','是'):tr('No','否')}</td><td>{fmt(line[5],1)}</td><td>{fmt(line[6],1)}</td><td>{fmt(line[3],1)}</td><td>{fmt(line[4],1)}</td>
+        <td><button className="text" onClick={()=>open(key)}>{find.has(key)&&<Emblem row={find.get(key)!}/>}{find.get(key)?.name}</button></td><td>{pct(line[1])}</td><td>{line[2]?tr('Yes','是'):tr('No','否')}</td><td>{fmt(line[5],1)}</td><td>{fmt(line[6],1)}</td><td>{fmt(line[3],1)}</td><td>{fmt(line[4],1)}</td>
       </tr>)}</tbody></table></div>}
-      <ReviewButton evidence={{horizon,pos,report:report.roster[pos],sample:rows.slice(0,20)}}/>
+      <ReviewButton evidence={{horizon,pos,report:report.roster[pos],sample:rows.slice(0,20).map(([key,values])=>({player:find.get(key)?.name,rosterForecast:values[1],retained:values[2],productionForecast:values[3],productionActual:values[4],weeksForecast:values[5],weeksActual:values[6]}))}}/>
     </section>
     <details className="panel"><summary>{tr('Data coverage and sources','数据覆盖与来源')}</summary><div className="tablewrap" tabIndex={0}><table><thead><tr>{[tr('Season','赛季'),tr('Players','球员'),tr('Teams','球队'),tr('Stats','统计'),tr('Weekly coverage','周名单覆盖'),tr('Fallback IDs','临时 ID'),tr('Unmatched stats','未匹配统计'),tr('Unmatched weekly','未匹配周名单')].map(title=><th key={title}>{title}</th>)}</tr></thead><tbody>{value.audit.map(row=><tr key={row.year}><td>{row.year}</td><td>{row.players}</td><td>{row.teams}</td><td>{row.stats||'—'}</td><td>{row.weekly||'—'}</td><td>{row.unresolved}</td><td>{row.unmatched}</td><td>{row.weeklyUnmatched}</td></tr>)}</tbody></table></div>
     {value.feeds.map(([name,url,count,date])=><p key={name}><a href={url}>{name}</a> · {fmt(count)} · {date.slice(0,10)}</p>)}</details>
-  </article>
-}
-
-export function Agent({evidence}:{evidence:Evidence}){
-  const {tr,current,data}=useAtlas()
-  const packet=JSON.stringify({snapshot:data.version,...(Object.keys(evidence).length?evidence:{player:current})},null,2)
-  const [model,setModel]=useState('')
-  const [prompt,setPrompt]=useState(tr('Review this football projection. Distinguish observations from estimates and explain uncertainty.','请评估以下球员预测，区分实际数据和估计值，并说明不确定性。'))
-  const [result,setResult]=useState('')
-  const [busy,setBusy]=useState(false)
-  async function run(){
-    setBusy(true)
-    try{setResult((await post<{review:string}>('review',{evidence:packet,model,prompt})).review)}
-    catch{setResult(tr('Ollama unavailable. Verify the installed model name or export the packet.','无法访问 Ollama，请检查模型名或导出证据。'))}finally{setBusy(false)}
-  }
-  return <article className="page"><h1>{tr('AI agent','AI 助手')}</h1>
-    <p>{tr('Independent local review. Your model weights and forecasts never change. Export to use another agent.','独立本地分析，不修改任何预测或模型权重。也可导出给其他助手。')}</p>
-    <section className="panel stack"><label>{tr('Instructions','分析指令')}<textarea maxLength={2000} rows={4} value={prompt} onChange={event=>setPrompt(event.target.value)}/></label>
-      <details><summary>{tr('Evidence','证据包')}</summary><pre>{packet}</pre></details>
-      <div className="actions"><input placeholder={tr('Installed Ollama model','已安装的 Ollama 模型名')} value={model} onChange={event=>setModel(event.target.value)}/>
-        <button className="primary" disabled={!model||!prompt||busy} onClick={run}>{busy?'…':tr('Review locally','本地分析')}</button>
-        <button onClick={()=>download('scouting.json','data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({prompt,evidence:JSON.parse(packet)},null,2)))}><Download/>{tr('Export packet','导出证据包')}</button></div>
-      {result&&<pre>{result}</pre>}
-    </section>
   </article>
 }

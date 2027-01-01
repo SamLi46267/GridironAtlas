@@ -1,4 +1,6 @@
 import json
+import os
+import re
 from math import isfinite
 from collections import Counter
 from unittest.mock import AsyncMock, patch
@@ -17,6 +19,8 @@ def verify():
     index = read("index")
     lab = read("lab")
     ids = {row["id"]: row for row in index["players"]}
+    photos = [row["photo"] for row in ids.values() if row.get("photo")]
+    assert len(photos) > len(ids) // 2 and all(re.fullmatch(r"(private|upload)/[a-zA-Z0-9_-]+", photo) for photo in photos)
     assert len(ids) == len(index["players"]) == len(bundle()["vectors"])
     assert index["version"] == bundle()["version"]
     assert index["weekPresets"] == WEEK_PRESETS
@@ -110,15 +114,33 @@ def verify():
             custom = dict(version=index["version"], pos=position, age=template["age"], games=template["games"], volume=template["volume"])
             assert client.post("/api/project", json=custom).json() == template["path"]
         assert client.post("/api/project", json=dict(body, active_weeks=19)).status_code == 422
-        with patch("server.httpx.AsyncClient.post", new_callable=AsyncMock) as ollama:
-            import httpx
-            body = {"model": "test", "prompt": "Review forecast", "evidence": "{}"}
+        import httpx
+        body = {"model": "test", "prompt": "Review forecast", "evidence": "{}"}
+        assert client.post("/api/review", json=body, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
+        assert client.post("/api/review", json=dict(body, provider="unknown")).status_code == 422
+        with patch("server.httpx.AsyncClient.get", new_callable=AsyncMock) as tags, patch("server.httpx.AsyncClient.post", new_callable=AsyncMock) as ollama:
             endpoint = "http://127.0.0.1:11434/api/generate"
-            ollama.return_value = httpx.Response(200, json={"response": "Local review"}, request=httpx.Request("POST", endpoint))
+            request = httpx.Request("POST", endpoint)
+            tags.return_value = httpx.Response(200, request=request, json={"models": [
+                {"name": "test"}, {"name": "example:cloud"}, {"name": "text-embedding"}, {"name": "alias", "remote_model": "x"}]})
+            assert client.get("/api/models").json() == {"models": ["test"]}
+            assert client.post("/api/review", json=dict(body, model="example:cloud")).status_code == 422
+            ollama.side_effect = [httpx.Response(200, request=request, json={"capabilities": ["completion"]}),
+                                   httpx.Response(200, request=request, json={"response": "Local review"})]
             assert client.post("/api/review", json=body).json() == {"review": "Local review"}
             assert ollama.await_args.args == (endpoint,) and ollama.await_args.kwargs["json"]["stream"] is False
             ollama.side_effect = httpx.ConnectError("offline")
             assert client.post("/api/review", json=body).status_code == 503
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "not-a-key", "GRIDIRON_OPENAI_MODEL": "test"}), patch("server.httpx.AsyncClient.post", new_callable=AsyncMock) as api:
+            assert client.get("/api/models?provider=openai").json() == {"models": ["test"]}
+            assert client.post("/api/review", json=dict(body, provider="openai", model="other")).status_code == 422
+            api.assert_not_called()
+            api.return_value = httpx.Response(200, request=request, json={"output": [
+                {"type": "reasoning"}, {"type": "message", "content": [{"type": "output_text", "text": "External review"}]}]})
+            assert client.post("/api/review", json=dict(body, provider="openai")).json() == {"review": "External review"}
+            assert api.await_args.args == ("https://api.openai.com/v1/responses",)
+            assert api.await_args.kwargs["json"]["store"] is False
+            assert body["prompt"] in api.await_args.kwargs["json"]["input"]
     print(f"Verified {len(seen):,} profiles, {sum(counts.values()):,} seasons, {len(index['boards'])} draft boards, {len(PRESETS)} presets across 4 roles, API and offline AI checks.")
 
 

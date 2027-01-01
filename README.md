@@ -12,9 +12,9 @@
 | --- | --- |
 | Open in a browser. No account, API key or installation. | Install once, then start the Python server on your computer. |
 | Full player index from 1991 onward. Precomputed forecasts, four What-If presets and position-specific prospect templates. | Same data pipeline, adjustable scenarios, component models, retraining and optional local AI review. |
-| Compare up to three players, explore draft classes, try Football DNA and inspect held-out results. | All public tools plus editable opportunity shares, live prospect inference and evidence export. |
+| AI workspace: use ChatGPT, Claude, Gemini, DeepSeek or another assistant via a portable brief. | All public tools plus live prospect inference, editable opportunities and direct Ollama or optional OpenAI API requests. |
 
-**公开网页版**：无需安装，直接浏览 1991 年起的球员资料、预测、选秀榜、阵容深度和战术测验。**完整本地版**：在自己的电脑上运行，可调整模型输入、重新训练、使用 Ollama 或导出分析材料。
+**公开网页版**：无需安装，浏览 1991 年起的球员资料、预测、选秀榜、阵容深度和战术测验，可复制分析材料给自己的 AI。**完整本地版**：在自己的电脑上运行，可调整模型输入、重新训练、直接连接 Ollama 或自选 OpenAI API。
 
 > [!IMPORTANT]
 > Use **[the public website](https://samli46267.github.io/GridironAtlas/)** to share GridironAtlas. The address `127.0.0.1:8091` points to your own computer and only works after starting the local server. 本地地址不是公开网址，需先启动本地服务。
@@ -29,8 +29,18 @@ The cover shows the lower median by receiving yards among current-season wide re
 - **Football DNA** · Choose 30, 50 or 100 questions. Start with position discovery or override your role, read animated 11-on-11 diagrams and compare with historical players.
 - **Draft and depth** · Separate pre-draft evidence from revealed outcomes. Check testing percentiles, positional value, team usage and roster opportunity.
 - **Model Lab** · Check baseline errors, component weights, interval coverage and chronological replays. Sparse positions get workload estimates rather than unsupported production grades.
+- **Settings** · Use the gear to switch between eleven themes, including three light palettes and High Contrast, or turn player portraits off. Choices are saved in this browser. Missing photos fall back to team graphics.
+- **[AI workspace](#use-your-own-ai)** · Ask for a second forecast, player style analysis or a breakdown of your Football DNA answers.
 
 使用顶部语言按钮切换中英文。生涯预测分为 1、3、5、10 个赛季。预测区间并非保证，历史资料不足时只显示有数据支持的指标。球员 DNA 提供 30、50 和 100 题三种模式。
+
+## Use your own AI
+
+1. On the [public website](https://samli46267.github.io/GridironAtlas/), select a player, metric, scenario and horizon. Click **AI prediction**, or **Player DNA** for a style report from the season log. To analyze your own quiz, finish Football DNA and choose **Analyze my Football DNA**. Compare, Custom prospect and Model lab also have review buttons.
+2. Edit the instructions, then **Preview brief and evidence**. A quiz brief includes the selected answers and rankings. Review what you are willing to share. Choose **Copy brief** and **Open ChatGPT** (or another chat), then paste and send in your account. You can also export JSON for another agent. No AI receives anything just by opening this site.
+3. Paste the reply into **Independent AI analysis**. For forecasts, a separate line like `Estimate: 2840` compares that number to the selected forecast. Use 0–1 for roster probability. **Save review** downloads the evidence, instructions and reply. A new review or page reload clears the previous one. AI replies never overwrite the model, quiz scores or database.
+
+**网页版 AI**：点击「AI 预测」「球员 DNA」或完成测验后的「分析我的橄榄球 DNA」。预览证据，复制指令，打开自己的 AI 并粘贴发送，再把回答粘贴回工作台。勾选的答案和排序也可能包含在证据中，请先核对。网页版不收集 API 密钥。齿轮设置中提供 11 个主题和球员照片开关。
 
 ## Screenshots
 
@@ -47,6 +57,10 @@ These previews come from the public build. Select an image for the full-size vie
 | ![Playbook](https://samli46267.github.io/GridironAtlas/previews/playbook.jpg) | ![Model evaluation](https://samli46267.github.io/GridironAtlas/previews/models.jpg) |
 
 ![Historical replay comparing forecasts with actual outcomes](https://samli46267.github.io/GridironAtlas/previews/replay.jpg)
+
+| Settings · 主题与头像 | AI workspace · AI 工作台 |
+| --- | --- |
+| ![Theme picker](https://samli46267.github.io/GridironAtlas/previews/themes.jpg) | ![Prediction brief](https://samli46267.github.io/GridironAtlas/previews/ai.jpg) |
 
 ## Daily updates
 
@@ -84,8 +98,15 @@ Load only locally generated, trusted joblib models. After a library version chan
 
 - Both: Ctrl+K search, historical rosters since 1991, season stats, adaptive career projections, three-player comparison, positional benchmarks, draft boards, depth charts, scouting card export, 30/50/100-question Football DNA and Model Lab. Use the globe for English or Simplified Chinese.
 - Static: precomputed player forecasts, four fixed What-If scenarios and four prospect templates per role. Where the primary stat has no positive volume, the presets use 17, 10, 5 or 0 active game weeks instead. The nearest prospect template is an illustration. Inputs do not run Python remotely.
-- Local: adjustable simulations, component forecasts, opportunity adjustments, prospect inference and optional Ollama analysis. Run Ollama independently on 127.0.0.1:11434 with an installed model, then enter its model name. The review is separate from model training. Exporting an evidence packet does not send it to another provider.
+- Local: adjustable simulations, component forecasts, opportunity adjustments, prospect inference and optional direct AI connections.
 - Quiz progress, language and manually added prospects are stored in that browser only. An incoming board starts empty when there are no verified public records. Add a prospect from Custom prospect. No mock prospects are inserted.
+
+## Direct AI connections (local edition only)
+
+- **Ollama**: Start Ollama on `127.0.0.1:11434` with a local chat model installed. Select **Ollama** in the workspace, reconnect if needed, choose a tag, then **Run locally**. The server checks the installed model and rejects remote and embedding-only models. No model downloads are triggered.
+- **OpenAI API**: Set `OPENAI_API_KEY` and `GRIDIRON_OPENAI_MODEL` in the local server process environment using a model you have access to, then restart the server. Select **OpenAI API** and explicitly click **Send to OpenAI**. This sends the displayed brief to the [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create) with storage disabled. This is not the ChatGPT handoff: [API usage is billed separately](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform). Never put keys in a frontend bundle, public website, repository or review packet.
+
+**本地直连**：启动已安装对话模型的 Ollama，在 AI 工作台选择模型后点击「本地分析」。若使用 OpenAI API，在本地服务进程设置上述两个环境变量并重启。仅点击「发送到 OpenAI」才会发送分析材料，API 费用与 ChatGPT 订阅分开计算。
 
 ## Refresh, rebuild and verify
 
@@ -117,4 +138,4 @@ Use the most recent available roster season with all required feeds. The current
 
 Independent project, not affiliated with the NFL or its teams. 本项目与 NFL 及其球队无隶属关系。
 
-Derived from [nflverse releases](https://github.com/nflverse/nflverse-data/releases) under the [nflverse licensing notes](https://nflverse.com/data.html) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): seasonal and weekly rosters, Lee Sharpe's game schedules, player IDs, nflfastR regular-season statistics, depth charts, and Pro Football Reference draft, Combine and snap-count records via nflverse. GridironAtlas selects, reconciles, aggregates and transforms the data. Raw upstream sites are not scraped. Draft, testing and snap feeds are used for descriptive views, not training targets. No FTN feed or player photography is included. Check upstream licensing before changing the use or distributing further.
+Derived from [nflverse releases](https://github.com/nflverse/nflverse-data/releases) under the [nflverse licensing notes](https://nflverse.com/data.html) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): seasonal and weekly rosters, Lee Sharpe's game schedules, player IDs, nflfastR regular-season statistics, depth charts, and Pro Football Reference draft, Combine and snap-count records via nflverse. GridironAtlas selects, reconciles, aggregates and transforms the data. Raw upstream sites are not scraped. Draft, testing and snap feeds are used for descriptive views, not training targets. No FTN feed is included. Player pages request optional portraits from the NFL image service using identifiers from [nflverse player records](https://nflreadr.nflverse.com/articles/dictionary_players.html). Photos remain subject to their owners’ rights, not the data license. No portrait library is bundled; previews may show photos. Check upstream licensing before changing the use or distributing further.

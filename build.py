@@ -100,7 +100,7 @@ def export(reuse):
         returns = {role: [row["year"] for row in history if row["stats"].get(field, 0) > 0]
                    for role, field in (("KR", "kickoff_returns"), ("PR", "punt_returns"))}
         index.append(dict(id=key, name=bios[key]["name"], pos=pos, team=last["team"], first=history[0]["year"],
-                          last=last["year"], unit=bucket, value=last["stats"].get(metric),
+                          last=last["year"], unit=bucket, value=last["stats"].get(metric), photo=bios[key].pop("photo"),
                           peak=example.get(metric), games=games or None, number=last["number"],
                           status=last["status"], teams=[row["teams"] for row in history], roles=[row["pos"] for row in history],
                           years=[row["year"] for row in history], age=last.get("age"),

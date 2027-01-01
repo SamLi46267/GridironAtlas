@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 from collections import Counter, defaultdict
 from hashlib import sha256
@@ -134,7 +135,9 @@ def catalog():
     bios = {}
     for key, row in seasons.items():
         info = players.get(key, {})
+        photo = re.fullmatch(r"https://static\.www\.nfl\.com/image/(upload|private)/f_auto,q_auto/(?:v\d+/)?league/([a-zA-Z0-9_-]+)", info.get("headshot", ""))
         bios[key] = dict(name=row["full_name"] or info.get("display_name") or key, college=row["college"],
+                         photo="/".join(photo.groups()) if photo else None,
                          height=number(row["height"]), weight=number(row["weight"]), pick=number(info.get("draft_pick")),
                          draft=number(info.get("draft_year")), id=key)
     by_pfr = {(row["season"], row["pfr_id"]): row for row in combine if row["pfr_id"]}

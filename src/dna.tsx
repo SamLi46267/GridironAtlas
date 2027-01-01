@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {ArrowLeft, ArrowRight, Download, Pause, Play, RotateCcw} from 'lucide-react'
-import {card, Emblem, fmt, pct, useAtlas} from './data'
+import {card, Emblem, fmt, pct, ReviewButton, useAtlas} from './data'
 
 const roles = ['QB','RB','FB','WR','TE','OT','G','C','EDGE','DT','LB','CB','S','K','P','LS','KR','PR']
 const discovery = [
@@ -135,7 +135,8 @@ export function FootballDNA(){
   const stage=index<10
   const active=keyFor(index)
   const selection=answers[active]||[]
-  const question=stage?discovery[index]:(index-10)%9===0?reads[role]:decisions[(index-10)%9]
+  const questionAt=(slot:number)=>slot<10?discovery[slot]:(slot-10)%9===0?reads[role]:decisions[(slot-10)%9]
+  const question=questionAt(index)
   const context=situations[Math.floor((index-10)/9)]
   const plays=length===30?12:length===50?17:24
   const play=Math.max(0,index-10)%plays
@@ -188,6 +189,16 @@ export function FootballDNA(){
       <p>{tr('Illustrative comparisons use participation, peak output and longevity, not measured personality or a prediction of ability.','相似球员依据出场、巅峰数据和生涯长度匹配，不代表真实性格或能力预测。')}</p>
       {matches.map(({row})=><button key={row.id} onClick={()=>open(row.id)}><Emblem row={row}/>{row.name} · {row.first}–{row.last}</button>)}
       <button onClick={()=>card('Football DNA',role+'   /   '+length,[...traits.map((value,slot)=>traitNames[slot]+'    '+pct(value/total)),matches[0]?.row.name||'—'])}><Download/>{tr('Export scouting card','导出球探卡')}</button>
+      <ReviewButton title={tr('Analyze my Football DNA','分析我的橄榄球 DNA')} evidence={{
+        task:'quiz',role,roleSource:override?'chosen':'discovered',assignment:assignments[role][lang],length,era,
+        traits:Object.fromEntries(traitNames.map((name,slot)=>[name,pct(traits[slot]/total)])),
+        comparisons:matches.map(({row})=>({name:row.name,position:row.pos,seasons:row.years.length,metric:data.roles[row.pos][0],peak:row.peak})),
+        answers:slots.map(slot=>{
+          const item=questionAt(slot)
+          return {situation:slot<10?undefined:situations[Math.floor((slot-10)/9)][lang],question:item[lang],
+            choicesInOrder:answers[keyFor(slot)].map(choice=>item[2+choice*2+lang])}
+        })
+      }}/>
       <button onClick={()=>setIndex(0)}>{tr('Review answers','查看答案')}</button>
     </section>:<section className="panel stack">
       <div className="line"><span className="tag">{stage?tr('Position discovery','位置发现'):role+' · '+assignments[role][lang]}</span>

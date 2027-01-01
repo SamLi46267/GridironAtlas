@@ -70,6 +70,9 @@ def preview():
     errors = []
 
     def serve(route):
+        if route.request.resource_type == "image" and route.request.url.startswith("https://static.www.nfl.com/image/"):
+            route.continue_()
+            return
         if not route.request.url.startswith(BASE):
             route.abort()
             return
@@ -99,9 +102,25 @@ def preview():
             page.goto(BASE + "?player=" + quote(representative["id"]))
             page.get_by_role("heading", name=representative["name"], exact=True).wait_for()
             assert page.get_by_text("Web edition", exact=True).count() == 1
-            assert not page.get_by_role("button", name="AI agent").count()
+            assert page.get_by_role("button", name="AI workspace", exact=True).count() == 1
+            if representative.get("photo"):
+                page.wait_for_function("!document.querySelector('.portrait') || document.querySelector('.portrait').complete", timeout=30000)
+                print("Cover portrait:", "loaded" if page.locator(".portrait.loaded").count() else "team fallback")
             click("10Y")
             capture("explorer", ".curve")
+            click("Settings")
+            click("Daylight")
+            capture("themes", ".palette")
+            page.get_by_label("Show player photos").uncheck()
+            click("Close")
+            page.reload()
+            page.locator(".hero .helmet").wait_for()
+            assert page.locator("html").get_attribute("data-theme") == "day"
+            assert not page.locator(".portrait,.headshot").count()
+            click("Settings")
+            click("Dark War-Room")
+            page.get_by_label("Show player photos").check()
+            click("Close")
             click("What-If")
             click("More volume +25%")
             assert not page.get_by_role("button", name="Run simulation").count()
@@ -129,6 +148,31 @@ def preview():
             capture("models", ".weight")
             page.locator(".replay").scroll_into_view_if_needed()
             capture("replay", ".replay tbody tr")
+            click("Player explorer")
+            click("3Y")
+            click("AI prediction")
+            assert page.get_by_role("link", name="Open ChatGPT").get_attribute("href") == "https://chatgpt.com/"
+            assert not page.locator("option[value=ollama],option[value=openai]").count()
+            assert '"horizon":3' in page.get_by_label("Complete brief").input_value()
+            page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
+            click("Copy brief")
+            assert '"horizon":3' in page.evaluate("navigator.clipboard.readText()")
+            capture("ai", ".ai")
+            page.get_by_label("AI response", exact=True).fill("Estimate: 321")
+            page.get_by_text("AI estimate", exact=True).wait_for()
+            page.locator("nav").get_by_role("button", name="Player explorer").click()
+            click("Player DNA")
+            assert '"task":"style"' in page.get_by_label("Complete brief").input_value()
+            assert not page.get_by_label("AI response", exact=True).input_value()
+            click("Football DNA")
+            click("Express 30")
+            for question in range(30):
+                for choice in range(4 if question >= 10 and question % 7 == 0 else 1):
+                    page.locator(".answer").nth(choice).click()
+                click("Next" if question < 29 else "Finish")
+            click("Analyze my Football DNA")
+            assert page.get_by_label("Complete brief").input_value().count('"choicesInOrder"') == 30
+            click("Model lab")
             click("中文")
             page.get_by_role("heading", name="模型实验室", exact=True).wait_for()
             assert not errors, errors

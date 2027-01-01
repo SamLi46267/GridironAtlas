@@ -1,6 +1,6 @@
 import {useState,useEffect,useMemo} from 'react'
 import {ArrowLeftRight,Download,Search,ChevronRight,Plus,X,SlidersHorizontal,ArrowUpRight,RefreshCw} from 'lucide-react'
-import {card,colors,Emblem,fmt,label,pct,post,ReviewButton,rosterYears,statList,teams,useAtlas,useFile,Waiting,type Path,type Profile,type Row} from './data'
+import {card,colors,Emblem,Portrait,outlook,fmt,label,pct,post,ReviewButton,rosterYears,statList,teams,useAtlas,useFile,Waiting,type Path,type Profile,type Row} from './data'
 
 function Helmet({row}:{row:Row}){
   const paint=colors[row.team]||'#3e8493'
@@ -61,7 +61,7 @@ export function Player({leaders}:{leaders:Row[]}){
         </div>
       </div>
       <div className="scrollrows">{shown.map(row=><button key={row.id} className={'playerrow '+(row.id===current.id?'on':'')} onClick={()=>open(row.id)}>
-        <Emblem row={row}/><span><strong>{row.name}</strong><small>{row.pos} · {row.first}{row.last!==row.first?'–'+row.last:''}</small></span><ChevronRight/>
+        <Emblem row={row}/><span><strong>{row.name}</strong><small>{row.pos} · {row.team} · {row.first}{row.last!==row.first?'–'+row.last:''}</small></span><ChevronRight/>
       </button>)}
       {rows.length>count&&<button className="more" onClick={()=>setCount(count+60)}>{tr('Show more','显示更多')}</button>}
       {!rows.length&&<button onClick={()=>{setPos('');setTeam('');setYear('');setQuery('')}}>{tr('No results · Clear filters','无匹配 · 清空筛选')}</button>}</div>
@@ -86,13 +86,13 @@ function Curve({profile,path,horizon,metric,component}:{profile:Profile;path:num
   const band=(base.point==null?'':xpos(start)+','+ypos(base.point)+' ')+future.map((row,index)=>xpos(index+start+1)+','+ypos(row.high)).concat(future.map((row,index)=>xpos(index+start+1)+','+ypos(row.low)).reverse()).join(' ')
   const value=(point:number)=>survival?pct(point):fmt(point,1)
   return <div className="chartframe"><svg className="curve" viewBox="0 0 740 240" role="img" aria-label={label(metric,cn)}>
-    <defs><linearGradient id="range" x2="0" y2="1"><stop stopColor="#ffbd54" stopOpacity=".27"/><stop offset="1" stopColor="#ffbd54" stopOpacity=".02"/></linearGradient></defs>
-    {[0,1,2,3,4].map(index=><g key={index}><path d={'M59 '+ypos(tick*index)+' H710'} stroke="#2a3546" strokeDasharray="4 5"/><text x="45" y={ypos(tick*index)+5} textAnchor="end">{value(tick*index)}</text></g>)}
+    <defs><linearGradient id="range" x2="0" y2="1"><stop stopColor="var(--gold)" stopOpacity=".27"/><stop offset="1" stopColor="var(--gold)" stopOpacity=".02"/></linearGradient></defs>
+    {[0,1,2,3,4].map(index=><g key={index}><path d={'M59 '+ypos(tick*index)+' H710'} stroke="var(--line)" strokeDasharray="4 5"/><text x="45" y={ypos(tick*index)+5} textAnchor="end">{value(tick*index)}</text></g>)}
     {!survival&&component===2&&<polygon points={band} fill="url(#range)"/>}
     <line x1={xpos(start)} x2={xpos(start)} y1={15} y2={200} stroke="#718197" strokeDasharray="4 4"/>
-    <path d={points(history,0)} fill="none" stroke="#57d7c4" strokeWidth="3.3" strokeLinejoin="round"/>
-    <path d={points([base,...future],start)} fill="none" stroke="#ffbf59" strokeWidth="3.3" strokeDasharray="8 5"/>
-    {values.map((row,index)=><g key={row.year}>{row.point!=null&&<circle cx={xpos(index)} cy={ypos(row.point)} r="4.9" stroke="#101824" strokeWidth="2" fill={index<=start?'#57d7c4':'#ffc166'}><title>{row.year} · {value(row.point)}</title></circle>}
+    <path d={points(history,0)} fill="none" stroke="var(--mint)" strokeWidth="3.3" strokeLinejoin="round"/>
+    <path d={points([base,...future],start)} fill="none" stroke="var(--gold)" strokeWidth="3.3" strokeDasharray="8 5"/>
+    {values.map((row,index)=><g key={row.year}>{row.point!=null&&<circle cx={xpos(index)} cy={ypos(row.point)} r="4.9" stroke="var(--panel)" strokeWidth="2" fill={index<=start?'var(--mint)':'var(--gold)'}><title>{row.year} · {value(row.point)}</title></circle>}
       {(values.length<11||index%2===0||index===values.length-1)&&<text x={xpos(index)} y="226" textAnchor="middle">{row.year}</text>}</g>)}
   </svg><div className="legend"><span>{tr('Observed','实际')}</span><span>{tr('Projection','预测')}</span>{!survival&&component===2&&<span>{tr('10–90% range','10–90% 区间')}</span>}</div></div>
 }
@@ -125,6 +125,7 @@ function Detail({profile}:{profile:Profile}){
   const settings=weeksOnly?{active_weeks:weeks}:{opportunity:sliders[0]/100,efficiency:sliders[1]/100,availability:sliders[2]/100}
   const readout=(value:number)=>roster?pct(value):fmt(value,1)
   const point=roster?result[0]:result[component]??result[2]
+  const presets=[tr('Baseline','基准'),...(weeksOnly?data.weekPresets.map(count=>count+' '+label('active_weeks',cn)):[tr('More volume +25%','机会 +25%'),tr('Lower volume −25%','机会 −25%'),tr('Efficiency +15%','效率 +15%'),tr('Missed season','赛季缺席')])]
   const heading=label(metric,cn)
   function share(){
     card(row.name,row.pos+'  /  '+row.team+'  /  '+row.first+'–'+row.last,[
@@ -139,7 +140,7 @@ function Detail({profile}:{profile:Profile}){
   }
   return <article className="detail">
     <section className="hero">
-      <div className="yard"/><Helmet row={row}/>
+      <div className="yard"/><Helmet row={row}/><Portrait row={row} large/>
       <div className="heroText">
         <div className="position"><span>{row.pos}</span>{teams[row.team]||row.team}{Number(row.number)>0?'  ·  #'+row.number:''}</div>
         <h1>{row.name}</h1>
@@ -156,7 +157,7 @@ function Detail({profile}:{profile:Profile}){
       {local?<div className="stack">{weeksOnly?<label>{label('active_weeks',cn)} · {weeks}<input type="range" min={0} max={18} value={weeks} disabled={busy} onChange={event=>{setWeeks(Number(event.target.value));setSimulation(undefined)}}/></label>:
         [tr('Opportunity','机会'),tr('Efficiency','效率'),tr('Availability','出勤')].map((name,index)=><label key={name}>{name} · {sliders[index]}%<input type="range" min={[0,50,0][index]} max={[200,150,150][index]} value={sliders[index]} disabled={busy} onChange={event=>{setSliders(sliders.map((value,slot)=>index===slot?Number(event.target.value):value));setSimulation(undefined)}}/></label>)}
         <div className="actions"><button className="primary" disabled={busy} onClick={run}>{tr('Run simulation','运行模拟')}</button><button disabled={busy} onClick={()=>{setWeeks(latest.stats.active_weeks??12);setSliders([100,100,100]);setSimulation(undefined);setError(false)}}><RefreshCw/>{tr('Reset','重置')}</button></div>{error&&<p role="alert">{tr('Simulation unavailable. Check the server.','无法模拟，请检查本地服务。')}</p>}</div>:
-      <div className="actions">{[tr('Baseline','基准'),...(weeksOnly?data.weekPresets.map(count=>count+' '+label('active_weeks',cn)):[tr('More volume +25%','机会 +25%'),tr('Lower volume −25%','机会 −25%'),tr('Efficiency +15%','效率 +15%'),tr('Missed season','赛季缺席')])].map((title,index)=><button key={title} className={preset===index?'chosen':''} onClick={()=>setPreset(index)}>{title}</button>)}</div>}
+      <div className="actions">{presets.map((title,index)=><button key={title} className={preset===index?'chosen':''} onClick={()=>setPreset(index)}>{title}</button>)}</div>}
       <p>{tr('Changes adjust observed inputs, not causal injury or coaching effects. Missing production stays unavailable.','调整仅作用于已记录的输入，不代表伤病或教练的因果影响。缺失数据不补零。')}</p>
     </section>}
     <section className="panel chartpanel">
@@ -174,7 +175,15 @@ function Detail({profile}:{profile:Profile}){
       <p>{row.last<data.end?tr('Retrospective estimate using the modern model. ','现代模型回顾估计。'):tr('Latest season may be partial. ','当前赛季可能尚未结束。')}
         {roster?tr('Roster presence includes reserve and developmental roles.','在册包含储备及训练阵容。'):metric==='active_weeks'?tr('Weeks listed active for a team game, conditional on roster presence. Not snaps or starts.','在册条件下球队比赛周的激活次数，并非上场档数或首发次数。'):tr('Production assumes participation in the same role.','产量预测假设球员以相同位置参赛。')}
         {!supported&&tr(' Insufficient position-specific production history at this horizon.',' 此期限没有足够的同位置产量记录。')}{!roster&&component!==2&&tr(' Selected component at 1, 3, 5 and 10 years; ensemble elsewhere.',' 第 1、3、5、10 年采用所选模型，其余年份为集成预测。')}</p>
-      <div className="actions"><button onClick={()=>go('lab')}>{tr('Model details','模型详情')}<ArrowUpRight/></button><ReviewButton evidence={{profile:row,horizon,metric,estimate:point,model:roster||component===2?'ensemble':data.methods[component-4],rosterProbability:result[0],expectedSeasons:rosterYears(path),scenario:tab===1?(local?(simulation?settings:'base'):preset):'base'}}/></div>
+      <div className="actions"><button onClick={()=>go('lab')}>{tr('Model details','模型详情')}<ArrowUpRight/></button>
+        <ReviewButton title={tr('AI prediction','AI 预测')} evidence={{
+          task:'forecast',player:row.name,position:row.pos,team:row.team,age:row.age,through:row.last,history:profile.history.slice(-5),
+          horizon,metric,estimate:point,model:roster||component===2?'ensemble':data.methods[component-4],
+          productionMetric:production,outlook:outlook(path),expectedSeasons:rosterYears(path),
+          scenario:tab!==1?'base':local?(simulation?settings:'base'):presets[preset]
+        }}/>
+        <ReviewButton title={tr('Player DNA','球员 DNA')} evidence={{task:'style',player:row.name,position:row.pos,team:row.team,age:row.age,history:profile.history}}/>
+      </div>
     </section></>}
     <Peers row={row}/>
   </article>
@@ -198,7 +207,7 @@ function Peers({row}:{row:Row}){
 }
 
 export function Compare({ids,setIds,players}:{ids:string[];setIds:(ids:string[])=>void;players:Row[]}){
-  const {tr,find,open,cn,current}=useAtlas()
+  const {tr,find,open,cn,current,data}=useAtlas()
   const [query,setQuery]=useState('')
   const [profiles,setProfiles]=useState<Profile[]>([])
   const [error,setError]=useState(false)
@@ -215,17 +224,17 @@ export function Compare({ids,setIds,players}:{ids:string[];setIds:(ids:string[])
   },[ids,current.id])
   const list=players.filter(row=>!choices.includes(row.id)&&row.name.toLowerCase().includes(query.toLowerCase())).slice(0,6)
   return <article className="page"><h1>{tr('Compare arena','球员对比')}</h1><p>{tr('Compare up to three players. Production is specific to each position.','可对比三名球员，各位置的统计口径不同。')}</p>
-    {choices.length<3&&<section className="panel stack"><input value={query} placeholder={tr('Search for a player to add','搜索并添加球员')} onChange={event=>setQuery(event.target.value)}/><div className="actions">{list.map(row=><button key={row.id} onClick={()=>{setIds([...choices,row.id]);setQuery('')}}><Plus/>{row.name} · {row.pos} · {row.team}</button>)}</div></section>}
+    {choices.length<3&&<section className="panel stack"><input value={query} placeholder={tr('Search for a player to add','搜索并添加球员')} onChange={event=>setQuery(event.target.value)}/><div className="actions">{list.map(row=><button key={row.id} onClick={()=>{setIds([...choices,row.id]);setQuery('')}}><Emblem row={row}/>{row.name} · {row.pos} · {row.team}</button>)}</div></section>}
     {!profiles.length?<Waiting error={error}/>:<div className="comparison">{profiles.map(profile=>{
       const row=find.get(profile.id)!
       return <section className="panel stack" key={profile.id}><div className="line"><Emblem row={row}/>{choices.length>1&&<button aria-label={tr('Remove','移除')} className="icon" onClick={()=>setIds(choices.filter(key=>key!==row.id))}><X/></button>}</div>
-        <h2>{row.name}</h2><p>{row.pos} · {row.first}–{row.last}</p>
+        <h2>{row.name}</h2><p>{row.pos} · {row.team} · {row.first}–{row.last}</p>
         {statList(row.pos).map(stat=><div className="line" key={stat}><span>{label(stat,cn)}</span><b>{fmt(profile.history.at(-1)!.stats[stat],1)}</b></div>)}
         <div className="line"><span>{tr('Roster years · next 10','未来十年在册赛季')}</span><b>{fmt(rosterYears(profile.forecast),1)}</b></div>
         <h3>{tr('Median active weeks · roster probability','激活周数中位数 · 留队概率')}</h3>
         {[1,3,5,10].map(year=><div key={year}><div className="line">+{year}{tr('Y','年')}<b>{fmt(profile.forecast[year-1][2],1)} · {pct(profile.forecast[year-1][0])}</b></div><progress max="1" value={profile.forecast[year-1][0]}/></div>)}
         <button onClick={()=>open(row.id)}>{tr('View profile','球员档案')}<ArrowUpRight/></button>
       </section>})}</div>}
-    <ReviewButton evidence={{comparison:profiles.map(profile=>({name:profile.name,latest:profile.history.at(-1),forecast:profile.forecast}))}}/>
+    <ReviewButton evidence={{comparison:profiles.map(profile=>({name:profile.name,latest:profile.history.at(-1),metric:data.roles[find.get(profile.id)!.pos][0],forecast:outlook(profile.forecast)}))}}/>
   </article>
 }

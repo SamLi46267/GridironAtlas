@@ -21,7 +21,7 @@ FIELDS = {
     "weekly_rosters": "gsis_id team pfr_id full_name position birth_date weeks active",
     "schedules": "season week home_team away_team",
     "rosters": "season team position depth_chart_position jersey_number status full_name birth_date height weight college gsis_id pfr_id esb_id smart_id years_exp",
-    "players": "gsis_id display_name esb_id pfr_id birth_date position draft_year draft_round draft_pick draft_team",
+    "players": "gsis_id display_name esb_id pfr_id birth_date position draft_year draft_round draft_pick draft_team headshot",
     "stats_player": "player_id recent_team " + " ".join(STATS),
     "draft_picks": "season round pick team gsis_id pfr_player_id pfr_player_name position college",
     "combine": "season player_name school pos ht wt forty bench vertical broad_jump cone shuttle pfr_id",
@@ -140,6 +140,10 @@ def refresh(end, update):
     with sqlite3.connect(DB) as conn:
         conn.execute("create table if not exists feeds (source text primary key, url text, fetched text, count integer, payload text)")
         existing = {row[0] for row in conn.execute("select source from feeds")}
+        if "players/players" in existing:
+            columns = conn.execute("select json_array_length(payload, '$[0]') from feeds where source='players/players'").fetchone()[0]
+            if columns != len(FIELDS["players"].split()):
+                existing.remove("players/players")
         pending = [source for source in sources(end) if source not in existing or
                    (update and (not source[-4:].isdigit() or int(source[-4:]) >= end - 1))]
         with ThreadPoolExecutor(2) as pool:

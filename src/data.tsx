@@ -1,12 +1,19 @@
 import {createContext, useContext, useEffect, useState} from 'react'
 
 export type Row = {
+  photo?:string|null;
   id:string; name:string; pos:string; team:string; first:number; last:number; unit:string; value:number|null; peak:number|null;
   games:number|null; number:string; status:string; teams:string[][]; roles:string[]; returns:Record<string,number[]>; years:number[]; age?:number; kick:number; punt:number; chance:number
 }
 export type Season = {year:number; age?:number; team:string; teams:string[]; pos:string; number:string; status:string; stats:Record<string,number>; active:number}
 export type Path = [roster:number,lowWeeks:number,weeks:number,highWeeks:number,low:number|null,median:number|null,high:number|null,...models:number[]][]
 export const rosterYears=(path:Path)=>path.reduce((sum,step)=>sum+step[0],0)
+export function outlook(path:Path){
+  return [1,3,5,10].map(year=>{
+    const step=path[year-1]
+    return {yearAhead:year,rosterProbability:step[0],activeWeeksP10_50_90:step.slice(1,4),productionP10_50_90:step.slice(4,7)}
+  })
+}
 export type Profile = {id:string; name:string; college:string; height:number|null; weight:number|null; draft:number|null; pick:number|null; history:Season[]; forecast:Path; whatIf:Path[]; version:string}
 export type Atlas = {
   players:Row[]; roles:Record<string,[string,number]>; boards:number[]; latestDraft:number; end:number; methods:string[]; horizons:number[]; trainingEnd:number; version:string
@@ -15,7 +22,7 @@ export type Atlas = {
 export type Evidence = Record<string,unknown>
 export type View = 'player'|'compare'|'prospect'|'draft'|'teams'|'dna'|'lab'|'agent'
 export const Context = createContext({} as {
-  data:Atlas; local:boolean; cn:boolean; tr:(en:string,zh:string)=>string; find:Map<string,Row>; current:Row;
+  data:Atlas; local:boolean; photos:boolean; cn:boolean; tr:(en:string,zh:string)=>string; find:Map<string,Row>; current:Row;
   open:(id:string)=>void; go:(page:View)=>void; review:(evidence:Evidence)=>void; compare:(id:string)=>void
 })
 export const useAtlas = () => useContext(Context)
@@ -84,12 +91,21 @@ export function Waiting({error}:{error?:boolean}){
   const {tr}=useAtlas()
   return <p className="empty" role="status">{error?tr('Unable to read this snapshot. Reload to retry.','无法读取数据，请刷新。'):tr('Loading…','加载中…')}</p>
 }
-export function Emblem({row}:{row:Row}){
-  return <span className="emblem" style={{backgroundColor:colors[row.team]||'#477490'}}>{row.team}</span>
+export function Portrait({row,large=false}:{row:Row;large?:boolean}){
+  const {photos}=useAtlas()
+  const [failed,setFailed]=useState('')
+  if(!photos||!row.photo||row.photo===failed)return null
+  const [folder,identifier]=row.photo.split('/')
+  return <img key={row.photo} className={large?'portrait':'headshot'} alt="" loading={large?'eager':'lazy'} decoding="async" referrerPolicy="no-referrer"
+    src={'https://static.www.nfl.com/image/'+folder+'/f_auto,q_auto,w_'+(large?600:128)+'/league/'+identifier}
+    onLoad={event=>event.currentTarget.classList.add('loaded')} onError={()=>setFailed(row.photo!)}/>
 }
-export function ReviewButton({evidence}:{evidence:Evidence}){
-  const {local,review,tr}=useAtlas()
-  return local?<button onClick={()=>review(evidence)}>{tr('Review with AI','AI 分析')}</button>:null
+export function Emblem({row}:{row:Row}){
+  return <span className="emblem" aria-hidden="true" style={{backgroundColor:colors[row.team]||'#477490'}}><span>{row.team}</span><Portrait row={row}/></span>
+}
+export function ReviewButton({evidence,title}:{evidence:Evidence;title?:string}){
+  const {review,tr}=useAtlas()
+  return <button onClick={()=>review(evidence)}>{title||tr('Review with AI','AI 分析')}</button>
 }
 export function download(name:string,url:string){
   const link=document.createElement('a')
