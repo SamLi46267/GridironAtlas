@@ -49,6 +49,9 @@
 [data-density=compact] .stack,[data-density=compact] .page,[data-density=compact] .detail,[data-density=compact] .inputs,[data-density=compact] .comparison,[data-density=compact] .two{gap:12px}
 [data-density=compact] .metrics{padding:11px 0}
 [data-density=compact] .heroText{padding:clamp(14px,1.6vw,24px);gap:7px}
+[data-density=compact] .stadium3d-wrap{height:clamp(300px,38vh,400px);min-height:300px}
+[data-density=compact] .tracking-card,[data-density=compact] .replay-stage,[data-density=compact] .calibration-chart{padding:11px 13px}
+[data-density=compact] .order-card{min-height:42px;padding:7px 10px}
 
 html{overflow-x:clip}
 body{margin:0!important;background:var(--bg)!important;color:var(--text)!important;overflow-x:clip}
@@ -371,6 +374,107 @@ pre{max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;fon
 .skeleton-line{height:16px}
 .skeleton-card{height:120px}
 
+/* Wave 2: 3D / WebXR Stadium */
+.stadium3d-wrap{position:relative;width:100%;height:clamp(340px,44vh,460px);min-height:340px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(ellipse 84% 72% at 50% 24%,color-mix(in srgb,var(--mint) 14%,var(--field)),var(--field));box-shadow:var(--shadow-md);isolation:isolate}
+[data-theme=carbon] .stadium3d-wrap{background:var(--panel);border-color:var(--edge);box-shadow:none}
+.stadium3d-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.stadium3d-canvas:active{cursor:grabbing}
+.stadium3d-canvas canvas{display:block;width:100%!important;height:100%!important}
+.stadium3d-hud{position:absolute;inset:12px 12px auto 12px;z-index:4;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+.stadium3d-hud>*{pointer-events:auto}
+.stadium3d-hud-bottom{position:absolute;inset:auto 12px 12px 12px;z-index:4;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
+.stadium3d-hud-bottom>*{pointer-events:auto}
+.stadium3d-cams{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;padding:4px;border-radius:11px;background:color-mix(in srgb,var(--panel) 84%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--edge);box-shadow:var(--shadow-sm)}
+[data-theme=carbon] .stadium3d-cams{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.stadium3d-cams button{min-height:30px;padding:4px 10px;font-size:12px;font-weight:650;border-radius:7px;background:transparent;border-color:transparent;color:var(--muted)}
+.stadium3d-cams button:hover:not(:disabled){background:var(--hover);color:var(--text);border-color:transparent}
+.stadium3d-cams button.selected,.stadium3d-cams button[aria-pressed=true]{background:var(--gold);color:var(--ink);border-color:transparent;box-shadow:0 2px 8px -2px color-mix(in srgb,var(--gold) 45%,transparent)}
+.stadium3d-xr{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.stadium3d-xr button,.stadium3d-xr .tag{position:static!important;inset:auto!important;bottom:auto!important;left:auto!important;right:auto!important;width:auto!important;min-height:32px;padding:5px 12px!important;border-radius:9px!important;font:650 12px/1.25 inherit!important;background:color-mix(in srgb,var(--panel) 88%,transparent)!important;color:var(--mint)!important;border:1px solid color-mix(in srgb,var(--mint) 55%,var(--edge))!important;opacity:1!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);text-align:center;white-space:nowrap}
+.stadium3d-xr button:hover:not(:disabled){background:var(--tint)!important;border-color:var(--mint)!important}
+[data-theme=carbon] .stadium3d-xr button,[data-theme=carbon] .stadium3d-xr .tag{background:var(--panel)!important;border-color:var(--mint)!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+.stadium3d-tooltip{position:absolute;z-index:6;pointer-events:none;max-width:min(248px,76vw);padding:9px 12px;border-radius:11px;background:color-mix(in srgb,var(--panel) 94%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--edge);box-shadow:var(--shadow-md);color:var(--text);font-size:12px;display:grid;gap:3px;transform:translate(-50%,calc(-100% - 12px));transition:left 80ms ease-out,top 80ms ease-out,opacity 140ms ease}
+[data-theme=carbon] .stadium3d-tooltip{background:var(--panel);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.stadium3d-tooltip strong{color:var(--gold);font-size:13px}
+.stadium3d-tooltip small{color:var(--muted);font-size:11.5px}
+.stadium3d-fallback{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:24px;background:var(--field);color:var(--muted)}
+.stadium3d-fallback strong{color:var(--text);font-size:15px}
+
+/* Wave 2: Position-Specific Tracking & Play-Style Lab */
+.tracking-lab{display:grid;gap:16px;min-width:0}
+.tracking-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px;min-width:0}
+.tracking-card{display:grid;gap:8px;padding:14px 16px;background:var(--field);background-image:var(--sheen);border:1px solid var(--line);border-radius:13px;min-width:0;transition:border-color .16s ease,transform .2s var(--spring),box-shadow .16s ease}
+.tracking-card:hover{border-color:color-mix(in srgb,var(--mint) 48%,var(--edge));transform:translateY(-2px);box-shadow:var(--shadow-sm)}
+.tracking-card small{font-size:12px;color:var(--muted)}
+.tracking-card strong{font-size:22px;font-weight:750;letter-spacing:-.03em;line-height:1.18;color:var(--text);font-variant-numeric:tabular-nums}
+.fg-diagram{display:grid;gap:10px;padding:14px;background:var(--field);border:1px solid var(--line);border-radius:13px;min-width:0;overflow:hidden}
+.fg-diagram svg:not(.lucide){display:block;width:100%;height:auto;max-width:100%}
+
+/* Wave 2: 5-Year Career Tier Odds Stacked Bar */
+.tier-odds-bar{display:flex;width:100%;height:24px;border-radius:10px;overflow:hidden;background:var(--field);border:1px solid var(--line);gap:2px;padding:2px}
+.tier-odds-seg{position:relative;height:100%;min-width:0;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:750;color:var(--ink);overflow:hidden;white-space:nowrap;transition:width .5s var(--spring),filter .16s ease;font-variant-numeric:tabular-nums}
+.tier-odds-seg:nth-child(1),.tier-odds-seg.tier-seg-5{background:var(--gold);color:var(--ink)}
+.tier-odds-seg:nth-child(2),.tier-odds-seg.tier-seg-4{background:color-mix(in srgb,var(--gold) 45%,var(--mint));color:var(--ink)}
+.tier-odds-seg:nth-child(3),.tier-odds-seg.tier-seg-3{background:var(--mint);color:var(--ink)}
+.tier-odds-seg:nth-child(4),.tier-odds-seg.tier-seg-2{background:var(--sky);color:var(--ink)}
+.tier-odds-seg:nth-child(5),.tier-odds-seg.tier-seg-1{background:var(--muted);color:var(--ink)}
+.tier-odds-seg:nth-child(6),.tier-odds-seg.tier-seg-0{background:var(--bad);color:var(--ink)}
+.tier-odds-seg:hover{filter:brightness(1.08)}
+.tier-odds-legend{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;color:var(--muted)}
+.tier-odds-legend>*{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tier-odds-legend b,.tier-odds-legend strong{color:var(--text);font-weight:700}
+
+/* Wave 2: Forecast Drivers Diverging Bars */
+.driver-list{display:grid;gap:10px;min-width:0}
+.driver-row{display:grid;grid-template-columns:minmax(108px,168px) minmax(0,1fr) minmax(56px,auto);align-items:center;gap:12px;font-size:13px;min-width:0}
+.driver-row>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-weight:550}
+.driver-bar-track{position:relative;height:12px;border-radius:99px;background:var(--field);border:1px solid var(--line);overflow:hidden;min-width:0}
+.driver-bar-track::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:1.5px;background:var(--edge);transform:translateX(-50%);z-index:2}
+.driver-bar-pos{position:absolute;top:1px;bottom:1px;left:50%;max-width:50%;border-radius:0 99px 99px 0;background:linear-gradient(90deg,color-mix(in srgb,var(--good) 75%,var(--mint)),var(--good));transition:width .45s var(--spring)}
+.driver-bar-neg{position:absolute;top:1px;bottom:1px;right:50%;max-width:50%;border-radius:99px 0 0 99px;background:linear-gradient(270deg,color-mix(in srgb,var(--bad) 80%,var(--gold)),var(--bad));transition:width .45s var(--spring)}
+
+/* Wave 2: Visual 10-Year Career Replay & Reliability Calibration */
+.replay-stage{display:grid;gap:14px;padding:16px;background:var(--field);border:1px solid var(--line);border-radius:14px;min-width:0}
+.replay-stage svg:not(.lucide),.calibration-chart svg:not(.lucide){display:block;width:100%;height:auto;max-width:100%}
+.calibration-chart{display:grid;gap:10px;padding:14px 16px;background:var(--field);border:1px solid var(--line);border-radius:14px;min-width:0}
+
+/* Wave 2: 2D Team War Room Field Formation */
+.formation-field{position:relative;width:100%;min-height:280px;padding:16px;border-radius:15px;overflow:hidden;border:1px solid var(--line);background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--mint) 6%,var(--field)) 0 10%,color-mix(in srgb,var(--panel) 94%,var(--field)) 10% 20%);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--mint) 14%,transparent);display:grid;gap:12px}
+[data-theme=carbon] .formation-field{background:var(--field);border-color:var(--edge);box-shadow:none}
+.formation-slot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0}
+.formation-node{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:5px 10px;border-radius:99px;background:color-mix(in srgb,var(--panel) 92%,transparent);border:1.5px solid var(--edge);box-shadow:var(--shadow-sm);color:var(--text);font-size:12px;font-weight:650;max-width:100%;transition:border-color .16s,transform .18s var(--spring),background .16s}
+[data-theme=carbon] .formation-node{background:var(--panel);box-shadow:none}
+.formation-node:hover:not(:disabled){border-color:var(--mint);background:var(--tint);color:var(--mint);transform:translateY(-2px)}
+.formation-node.is-selected,.formation-node.on{border-color:var(--gold);background:var(--accent);color:var(--gold)}
+.formation-node small{font-size:11px;color:var(--muted);font-weight:550}
+
+/* Wave 2: Football DNA Drag-and-Drop Ranker & Dual Radar */
+.order-ranker{display:grid;gap:8px;min-width:0}
+.order-card{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;background:var(--field);border:1px solid var(--line);color:var(--text);min-height:50px;min-width:0;transition:border-color .16s,background .16s,transform .18s var(--spring),box-shadow .16s}
+.order-card>*{min-width:0}
+.order-card>span:not(.order-handle){flex:1;overflow-wrap:anywhere}
+.order-card:hover{border-color:var(--edge);background:var(--hover)}
+.order-card[data-dragging=true],.order-card.is-dragging{opacity:.86;border-color:var(--gold);background:var(--accent);box-shadow:var(--shadow-md);transform:scale(1.01)}
+.order-card.is-over{border-color:var(--mint);box-shadow:0 0 0 2px color-mix(in srgb,var(--mint) 28%,transparent)}
+.order-card b{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;border-radius:7px;background:var(--accent);color:var(--gold);font-size:12.5px;font-weight:800}
+.order-handle{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:none;color:var(--muted);cursor:grab;border-radius:6px;touch-action:none}
+.order-handle:active{cursor:grabbing;color:var(--gold)}
+.order-actions{margin-left:auto;display:inline-flex;align-items:center;gap:4px;flex:none}
+.order-actions button{min-height:30px;width:30px;height:30px;padding:0;border-radius:7px;background:var(--panel);border-color:var(--line)}
+.dna-radar-dual{display:grid;gap:12px;padding:14px;background:var(--field);border:1px solid var(--line);border-radius:13px;min-width:0}
+.dna-radar-dual svg:not(.lucide){display:block;width:100%;max-width:340px;height:auto;margin:0 auto}
+.dna-radar-dual .legend{margin-top:0}
+
+/* Wave 2: AI Presets, History Drawer & Live Stream Indicator */
+.ai-presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ai-presets button{min-height:34px;padding:5px 12px;font-size:12.5px;font-weight:600;border-radius:99px;background:var(--field);border:1px solid var(--line);color:var(--text)}
+.ai-presets button:hover:not(:disabled){border-color:var(--mint);color:var(--mint);background:var(--tint)}
+.ai-presets button.chosen,.ai-presets button[aria-pressed=true]{background:var(--tint);border-color:var(--mint);color:var(--mint)}
+.ai-history-drawer{display:grid;gap:8px;padding:14px 16px;background:var(--field);border:1px solid var(--line);border-radius:13px;max-height:320px;overflow-y:auto;scrollbar-color:var(--edge) transparent;scrollbar-width:thin}
+.ai-history-drawer button{width:100%;justify-content:space-between;text-align:left;background:var(--panel);border-color:var(--line)}
+.ai-stream-dot{position:relative;display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;background:var(--good);box-shadow:0 0 10px color-mix(in srgb,var(--good) 75%,transparent)}
+.ai-stream-dot::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--good);opacity:0;animation:pulse-ring 1.5s ease-out infinite}
+
 /* Dialogs & Quick Search */
 dialog{color:var(--text);padding:0;border:1px solid var(--line);background:var(--panel);border-radius:17px;width:min(565px,92vw);max-height:84dvh;box-shadow:0 30px 120px #000a}
 dialog::backdrop,.scrim{background:#010714ba;backdrop-filter:blur(5px)}
@@ -467,6 +571,16 @@ dialog::backdrop,.scrim{background:#010714ba;backdrop-filter:blur(5px)}
   .page .actions input{width:100%}
   td:first-child,th:first-child{position:static}
   .infotip-pop{left:0;transform:none}
+  .stadium3d-wrap{height:340px;min-height:300px}
+  .stadium3d-hud,.stadium3d-hud-bottom{inset:8px 8px auto 8px;gap:6px}
+  .stadium3d-hud-bottom{inset:auto 8px 8px 8px}
+  .stadium3d-cams button{padding:4px 8px;font-size:11.5px;min-height:28px}
+  .tracking-grid{grid-template-columns:minmax(0,1fr)}
+  .tier-odds-bar{height:22px}
+  .driver-row{grid-template-columns:minmax(86px,118px) minmax(0,1fr) auto;gap:8px;font-size:12px}
+  .formation-field{min-height:240px;padding:10px}
+  .formation-node{padding:4px 8px;font-size:11.5px}
+  .order-card{padding:8px 10px;gap:7px}
 }
 @media(max-height:775px){
   nav{padding-bottom:8px}

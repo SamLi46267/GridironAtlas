@@ -1,12 +1,16 @@
-import {useState, useEffect, useMemo, useRef} from 'react'
+import {lazy, Suspense, useState, useEffect, useMemo, useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {UsersRound, Columns3, UserRoundPlus, ListOrdered, Network, Fingerprint, ChartNoAxesCombined, Bot, Search, X, Menu, Globe2, ChevronRight, Database, PanelLeft, Check, Settings} from 'lucide-react'
-import {Context,read,fmt,Emblem,TierBadge,tierAt,type Atlas,type View,type Evidence,type Row} from './data'
+import {Context,read,fmt,Emblem,TierBadge,tierAt,Waiting,type Atlas,type View,type Evidence,type Row,type UrlPatch} from './data'
 import {Player, Compare} from './players'
-import {Draft,Depth,Lab,Prospect} from './tools'
-import {Agent} from './agent'
-import {FootballDNA} from './dna'
 import './style.css'
+
+const Draft = lazy(()=>import('./tools').then(m=>({default:m.Draft})))
+const Depth = lazy(()=>import('./tools').then(m=>({default:m.Depth})))
+const Lab = lazy(()=>import('./tools').then(m=>({default:m.Lab})))
+const Prospect = lazy(()=>import('./tools').then(m=>({default:m.Prospect})))
+const FootballDNA = lazy(()=>import('./dna').then(m=>({default:m.FootballDNA})))
+const Agent = lazy(()=>import('./agent').then(m=>({default:m.Agent})))
 
 const sections = [
   ['player','Player explorer','球员库',UsersRound],
@@ -36,10 +40,33 @@ const savedMotion=(():'on'|'reduced'=>{
 })()
 document.documentElement.dataset.motion=savedMotion
 
+const validViews = new Set<View>(sections.map(entry=>entry[0]))
+
+function replaceUrl(params:URLSearchParams){
+  try{
+    const qs=params.toString()
+    history.replaceState(null,'',qs?'?'+qs:location.pathname)
+  }catch{
+    // Ignore history API restrictions in sandboxed frames
+  }
+}
+
 function App({data,local}:{data:Atlas;local:boolean}){
   const [cn,setCN]=useState(localStorage.getItem('atlas-language')==='zh')
   const tr=(en:string,zh:string)=>cn?zh:en
-  const [view,setView]=useState<View>('player')
+  const initialParams=useMemo(()=>new URLSearchParams(location.search),[])
+  const rawView=initialParams.get('view') as View|null
+  const initialView:View=rawView&&validViews.has(rawView)?rawView:'player'
+  const initialTeam=useMemo(()=>{
+    const raw=initialParams.get('team')?.trim().toUpperCase()
+    return raw&&/^[A-Z]{2,3}$/.test(raw)?raw:undefined
+  },[initialParams])
+  const initialYear=useMemo(()=>{
+    const raw=initialParams.get('year')
+    const parsed=raw?Number(raw):NaN
+    return Number.isInteger(parsed)&&parsed>=1991&&parsed<=data.end+2?parsed:undefined
+  },[initialParams,data.end])
+  const [view,setView]=useState<View>(initialView)
   const [menu,setMenu]=useState(false)
   const [dialog,setDialog]=useState<'search'|'help'|'settings'|null>(null)
   const [theme,setTheme]=useState(document.documentElement.dataset.theme!)
@@ -51,29 +78,86 @@ function App({data,local}:{data:Atlas;local:boolean}){
   const resultsRef=useRef<HTMLDivElement>(null)
   const [query,setQuery]=useState('')
   const [activeIdx,setActiveIdx]=useState(0)
-  const [capture,setCapture]=useState<{id:number;evidence:Evidence}>()
   const find=useMemo(()=>new Map(data.players.map(row=>[row.id,row])),[data])
   const leaders=useMemo(()=>[...data.players].sort((left,right)=>right.last-left.last || tierAt(right).level-tierAt(left).level || (tierAt(right).percentile??-1)-(tierAt(left).percentile??-1) || (right.value??-1)/(data.roles[right.pos][1])-(left.value??-1)/data.roles[left.pos][1] || left.name.localeCompare(right.name)),[data])
-  const requested=new URLSearchParams(location.search).get('player')
+  const requested=initialParams.get('player')
   const [id,setId]=useState(requested && find.has(requested)?requested:(leaders.find(row=>row.name==='Patrick Mahomes')||leaders[0]).id)
   const current=find.get(id)!
-  const [compareIds,setCompareIds]=useState<string[]>([])
+  const [compareIds,setCompareIds]=useState<string[]>(()=>{
+    const raw=initialParams.get('players')
+    if(!raw)return []
+    return [...new Set(raw.split(',').map(item=>item.trim()).filter(item=>find.has(item)))].slice(0,3)
+  })
+  const [capture,setCapture]=useState<{id:number;evidence:Evidence}|undefined>(()=>
+    initialView==='agent'?{id:0,evidence:{task:'style',player:current.name,position:current.pos,team:current.team,unit:current.unit,playerId:current.id}}:undefined
+  )
+  function syncUrl(patch:UrlPatch){
+    const params=new URLSearchParams(location.search)
+    const nextView=patch.view??view
+    if(nextView==='player'){
+      params.delete('view')
+      params.delete('players')
+      const nextPlayer=patch.player===undefined?id:patch.player
+      if(nextPlayer)params.set('player',nextPlayer)
+      else params.delete('player')
+    }else{
+      params.set('view',nextView)
+      if(patch.player!==undefined){
+        if(patch.player)params.set('player',patch.player)
+        else params.delete('player')
+      }
+      if(nextView==='compare'){
+        const list=patch.players===undefined?compareIds:patch.players
+        if(list&&list.length)params.set('players',list.join(','))
+        else params.delete('players')
+      }else if(patch.players===null){
+        params.delete('players')
+      }else if(patch.players&&patch.players.length){
+        params.set('players',patch.players.join(','))
+      }
+    }
+    if(patch.year!==undefined){
+      if(patch.year==null||patch.year==='')params.delete('year')
+      else params.set('year',String(patch.year))
+    }
+    if(patch.team!==undefined){
+      if(patch.team==null||patch.team==='')params.delete('team')
+      else params.set('team',patch.team)
+    }
+    replaceUrl(params)
+  }
+  function updateCompareIds(next:string[]){
+    const clean=[...new Set(next.filter(item=>find.has(item)))].slice(0,3)
+    setCompareIds(clean)
+    if(view==='compare')syncUrl({view:'compare',players:clean.length?clean:null})
+  }
   function go(page:View){
     if(page==='agent'&&!capture)setCapture(previous=>previous??{id:0,evidence:{task:'style',player:current.name,position:current.pos,team:current.team,unit:current.unit,playerId:current.id}})
     setView(page)
     setMenu(false)
     setDialog(null)
+    if(page==='player')syncUrl({view:'player',player:id,players:null,year:null,team:null})
+    else if(page==='compare')syncUrl({view:'compare',player:null,players:compareIds.length?compareIds:null,year:null,team:null})
+    else syncUrl({view:page,player:null,players:null,year:null,team:null})
     window.scrollTo({top:0,behavior:'instant'})
   }
   function open(player:string){
     if(!find.has(player))return
     setId(player)
-    history.replaceState(null,'','?player='+encodeURIComponent(player))
-    go('player')
+    setView('player')
+    setMenu(false)
+    setDialog(null)
+    syncUrl({view:'player',player,players:null,year:null,team:null})
+    window.scrollTo({top:0,behavior:'instant'})
   }
   function compare(player:string){
-    setCompareIds(previous=>[...new Set([player,...previous])].slice(0,3))
-    go('compare')
+    const next=[...new Set([player,...compareIds])].slice(0,3)
+    setCompareIds(next)
+    setView('compare')
+    setMenu(false)
+    setDialog(null)
+    syncUrl({view:'compare',player:null,players:next,year:null,team:null})
+    window.scrollTo({top:0,behavior:'instant'})
   }
   function review(evidence:Evidence){setCapture(previous=>({id:(previous?.id||0)+1,evidence}));go('agent')}
   function search(){setQuery('');setActiveIdx(0);setDialog('search')}
@@ -128,7 +212,7 @@ function App({data,local}:{data:Atlas;local:boolean}){
     }
   }
   const section=sections.find(entry=>entry[0]===view)!
-  return <Context.Provider value={{data,local,photos,cn,units,tr,find,current,open,go,review,compare}}>
+  return <Context.Provider value={{data,local,photos,cn,units,tr,find,current,open,go,review,compare,initialTeam,initialYear,syncUrl}}>
     {menu&&<button className="scrim" aria-label="Close" onClick={()=>setMenu(false)}/>}
     <aside className={menu?'rail shown':'rail'}>
       <button className="brand" onClick={()=>go('player')}><img src={new URL('../mark.svg',import.meta.url).href} alt=""/><span>Gridiron<b>Atlas</b></span></button>
@@ -152,14 +236,16 @@ function App({data,local}:{data:Atlas;local:boolean}){
       </header>
       {view!=='agent'&&<div key={view} className="view-stage">
         {view==='player'&&<Player leaders={leaders}/>}
-        {view==='compare'&&<Compare ids={compareIds} setIds={setCompareIds} players={leaders}/>}
-        {view==='draft'&&<Draft/>}
-        {view==='teams'&&<Depth/>}
-        {view==='lab'&&<Lab/>}
-        {view==='prospect'&&<Prospect/>}
-        {view==='dna'&&<FootballDNA/>}
+        {view==='compare'&&<Compare ids={compareIds} setIds={updateCompareIds} players={leaders}/>}
+        {view!=='player'&&view!=='compare'&&<Suspense fallback={<Waiting/>}>
+          {view==='draft'&&<Draft/>}
+          {view==='teams'&&<Depth/>}
+          {view==='lab'&&<Lab/>}
+          {view==='prospect'&&<Prospect/>}
+          {view==='dna'&&<FootballDNA/>}
+        </Suspense>}
       </div>}
-      {capture&&<div hidden={view!=='agent'} className="view-stage"><Agent key={capture.id} evidence={capture.evidence}/></div>}
+      {capture&&<div hidden={view!=='agent'} className="view-stage"><Suspense fallback={<Waiting/>}><Agent key={capture.id} evidence={capture.evidence}/></Suspense></div>}
     </main>
     <dialog ref={box} aria-labelledby="dialog-title" onClose={()=>setDialog(null)} onClick={event=>{if(event.target===box.current)setDialog(null)}}>
       <div className="modal">

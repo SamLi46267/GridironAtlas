@@ -12,7 +12,7 @@ export default defineConfig({
     }
   }],
   build:{
-    outDir:'site',emptyOutDir:false,
+    outDir:'site',emptyOutDir:false,sourcemap:false,
     rolldownOptions:{output:{entryFileNames:'assets/app.js',chunkFileNames:'assets/[name].js',assetFileNames:'assets/[name][extname]'}}
   }
 })
