@@ -161,9 +161,9 @@ function Workspace({evidence}:{evidence:Evidence}){
           <div><small>{tr('Difference','差值')}</small><span className={'delta-pill '+deltaClass}>{metric==='roster'?fmtDelta(delta*100,2,' pp'):fmtDelta(delta,2)}</span></div>
         </div>
         <div className="stack">
-          <div className="line"><small>GridironAtlas</small><small>{format(modelValue)}</small></div>
+          <div className="line"><small>{tr('Model','模型')}</small><small>{format(modelValue)}</small></div>
           <div className="pct-bar"><span className="pct-fill" style={{width:Math.min(100,Math.max(0,(modelValue/barScale)*100)).toFixed(1)+'%'}}/></div>
-          <div className="line"><small>{tr('AI estimate','AI 估计')}</small><small>{format(estimate)}</small></div>
+          <div className="line"><small>{tr('Estimate','估计值')}</small><small>{format(estimate)}</small></div>
           <div className="pct-bar"><span className="pct-fill" style={{width:Math.min(100,Math.max(0,(estimate/barScale)*100)).toFixed(1)+'%',opacity:.72}}/></div>
         </div>
       </div>}
