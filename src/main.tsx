@@ -29,6 +29,12 @@ const savedTheme=localStorage.getItem('atlas-theme')
 document.documentElement.dataset.theme=themes.find(([key])=>key===savedTheme)?.[0]||'war'
 const savedDensity=localStorage.getItem('atlas-density')==='compact'?'compact':'comfortable'
 document.documentElement.dataset.density=savedDensity
+const savedMotion=(():'on'|'reduced'=>{
+  const stored=localStorage.getItem('atlas-motion')
+  if(stored==='reduced'||stored==='on')return stored
+  return typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches?'reduced':'on'
+})()
+document.documentElement.dataset.motion=savedMotion
 
 function App({data,local}:{data:Atlas;local:boolean}){
   const [cn,setCN]=useState(localStorage.getItem('atlas-language')==='zh')
@@ -39,6 +45,7 @@ function App({data,local}:{data:Atlas;local:boolean}){
   const [theme,setTheme]=useState(document.documentElement.dataset.theme!)
   const [density,setDensity]=useState<'comfortable'|'compact'>(savedDensity)
   const [units,setUnits]=useState<'us'|'metric'>(localStorage.getItem('atlas-units')==='metric'?'metric':'us')
+  const [motion,setMotion]=useState<'on'|'reduced'>(savedMotion)
   const [photos,setPhotos]=useState(localStorage.getItem('atlas-photos')!=='off')
   const box=useRef<HTMLDialogElement>(null)
   const resultsRef=useRef<HTMLDivElement>(null)
@@ -83,6 +90,10 @@ function App({data,local}:{data:Atlas;local:boolean}){
   useEffect(()=>{
     localStorage.setItem('atlas-units',units)
   },[units])
+  useEffect(()=>{
+    document.documentElement.dataset.motion=motion
+    localStorage.setItem('atlas-motion',motion)
+  },[motion])
   useEffect(()=>{
     document.documentElement.lang=cn?'zh-CN':'en'
     localStorage.setItem('atlas-language',cn?'zh':'en')
@@ -139,14 +150,16 @@ function App({data,local}:{data:Atlas;local:boolean}){
         <button className="lang" onClick={()=>setCN(!cn)}><Globe2/>{cn?'EN':'中文'}</button>
         <button className="icon" onClick={()=>setDialog('settings')} aria-label={tr('Settings','设置')} title={tr('Settings','设置')}><Settings/></button>
       </header>
-      {view==='player'&&<Player leaders={leaders}/>}
-      {view==='compare'&&<Compare ids={compareIds} setIds={setCompareIds} players={leaders}/>}
-      {view==='draft'&&<Draft/>}
-      {view==='teams'&&<Depth/>}
-      {view==='lab'&&<Lab/>}
-      {view==='prospect'&&<Prospect/>}
-      {view==='dna'&&<FootballDNA/>}
-      {capture&&<div hidden={view!=='agent'}><Agent key={capture.id} evidence={capture.evidence}/></div>}
+      {view!=='agent'&&<div key={view} className="view-stage">
+        {view==='player'&&<Player leaders={leaders}/>}
+        {view==='compare'&&<Compare ids={compareIds} setIds={setCompareIds} players={leaders}/>}
+        {view==='draft'&&<Draft/>}
+        {view==='teams'&&<Depth/>}
+        {view==='lab'&&<Lab/>}
+        {view==='prospect'&&<Prospect/>}
+        {view==='dna'&&<FootballDNA/>}
+      </div>}
+      {capture&&<div hidden={view!=='agent'} className="view-stage"><Agent key={capture.id} evidence={capture.evidence}/></div>}
     </main>
     <dialog ref={box} aria-labelledby="dialog-title" onClose={()=>setDialog(null)} onClick={event=>{if(event.target===box.current)setDialog(null)}}>
       <div className="modal">
@@ -170,6 +183,13 @@ function App({data,local}:{data:Atlas;local:boolean}){
                 <button type="button" className={units==='us'?'selected':''} aria-pressed={units==='us'} onClick={()=>setUnits('us')}>{tr('US (ft/in, lb)','英制 (ft/in, lb)')}</button>
                 <button type="button" className={units==='metric'?'selected':''} aria-pressed={units==='metric'} onClick={()=>setUnits('metric')}>{tr('Metric (cm, kg)','公制 (cm, kg)')}</button>
               </div>
+            </div>
+          </div>
+          <div className="stack" style={{gap:8}}>
+            <h3>{tr('Motion','动态效果')}</h3>
+            <div className="segments" role="group" aria-label={tr('Motion','动态效果')}>
+              <button type="button" className={motion==='on'?'selected':''} aria-pressed={motion==='on'} onClick={()=>setMotion('on')}>{tr('Real-time','实时动画')}</button>
+              <button type="button" className={motion==='reduced'?'selected':''} aria-pressed={motion==='reduced'} onClick={()=>setMotion('reduced')}>{tr('Reduced','减弱动画')}</button>
             </div>
           </div>
           <label className="inline"><input type="checkbox" checked={photos} onChange={event=>setPhotos(event.target.checked)}/>{tr('Show player photos','显示球员照片')}</label>

@@ -31,6 +31,49 @@ export const Context = createContext({} as {
 export const useAtlas = () => useContext(Context)
 export const fmt = (value?:number|null, decimals=0) => value == null ? '—' : value.toLocaleString('en-US',{maximumFractionDigits:decimals})
 export const pct = (value?:number|null) => value == null ? '—' : fmt(100 * value,1)+'%'
+export function isReducedMotion():boolean{
+  if(typeof document!=='undefined'&&document.documentElement.dataset.motion==='reduced')return true
+  return typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+export function useAnimatedNumber(target:number|null|undefined, duration=420):number|null|undefined{
+  const [display,setDisplay]=useState<number|null|undefined>(target)
+  const prevRef=useRef<number|null|undefined>(target)
+  useEffect(()=>{
+    if(target==null||!Number.isFinite(target)||isReducedMotion()){
+      prevRef.current=target
+      setDisplay(target)
+      return
+    }
+    const from=prevRef.current!=null&&Number.isFinite(prevRef.current)?prevRef.current:target*0.86
+    if(Math.abs(target-from)<0.0005){
+      prevRef.current=target
+      setDisplay(target)
+      return
+    }
+    let raf=0
+    const start=performance.now()
+    const step=(now:number)=>{
+      const t=Math.min(1,(now-start)/duration)
+      const eased=1-Math.pow(1-t,3)
+      const next=from+(target-from)*eased
+      prevRef.current=next
+      setDisplay(t>=1?target:next)
+      if(t<1)raf=requestAnimationFrame(step)
+      else prevRef.current=target
+    }
+    raf=requestAnimationFrame(step)
+    return ()=>cancelAnimationFrame(raf)
+  },[target,duration])
+  if(target==null||!Number.isFinite(target)||isReducedMotion())return target
+  return display
+}
+export function AnimNum({value,decimals=0,asPct=false,signed=false,suffix=''}:{value?:number|null;decimals?:number;asPct?:boolean;signed?:boolean;suffix?:string}){
+  const n=useAnimatedNumber(value)
+  if(value==null||n==null||!Number.isFinite(n))return <>—</>
+  if(asPct)return <>{pct(n)}</>
+  if(signed)return <>{fmtDelta(n,decimals,suffix)}</>
+  return <>{fmt(n,decimals)+suffix}</>
+}
 export function fmtHeight(inches?:number|null, metric=false):string{
   if(inches==null||inches<=0||!Number.isFinite(inches))return ''
   if(metric)return Math.round(inches*2.54)+' cm'

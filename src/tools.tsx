@@ -1,6 +1,6 @@
-import {type CSSProperties,type MouseEvent,useState} from 'react'
+import {type CSSProperties,type MouseEvent,useEffect,useRef,useState} from 'react'
 import {ArrowUpDown,ArrowUpRight,ChevronRight,RefreshCw} from 'lucide-react'
-import {colors,Emblem,fmt,fmtDelta,InfoTip,label,outlook,pct,post,ReviewButton,rosterYears,teams as teamNames,tierAt,TierBadge,useAtlas,useFile,Waiting,type Path} from './data'
+import {AnimNum,colors,Emblem,fmt,fmtDelta,InfoTip,isReducedMotion,label,outlook,pct,post,ReviewButton,rosterYears,teams as teamNames,tierAt,TierBadge,useAtlas,useFile,Waiting,type Path} from './data'
 
 type Pick = {name:string;pos:string;school:string;team?:string;pick?:number;id?:string;testing:number|null;firstFive?:number;slot?:number;forty?:number;vertical?:number}
 type Club = {dt:string;team:string;player_name:string;gsis_id:string;pos_grp:string;pos_abb:string;pos_slot:string;pos_rank:string}
@@ -33,12 +33,43 @@ function ProspectFanChart({path,metric}:{path:Path;metric:string}){
   const activeMode=mode==='prod'&&!hasProd?'weeks':mode
 
   const years=data.horizons
-  const points=years.map(year=>{
+  const targetPoints=years.map(year=>{
     const row=path[year-1]
     if(activeMode==='roster')return {year,low:row[0]*100,mid:row[0]*100,high:row[0]*100,roster:row[0]}
     if(activeMode==='prod')return {year,low:row[4]??null,mid:row[5]??null,high:row[6]??null,roster:row[0]}
     return {year,low:row[1],mid:row[2],high:row[3],roster:row[0]}
   })
+  const ptSig=targetPoints.map(p=>`${p.low??''},${p.mid??''},${p.high??''}`).join(';')
+  const [animPts,setAnimPts]=useState(targetPoints)
+  const prevRef=useRef({mode:activeMode,pts:targetPoints})
+  useEffect(()=>{
+    const prev=prevRef.current
+    if(isReducedMotion()||prev.mode!==activeMode||prev.pts.length!==targetPoints.length){
+      prevRef.current={mode:activeMode,pts:targetPoints}
+      setAnimPts(targetPoints)
+      return
+    }
+    const fromPts=prev.pts
+    let raf=0
+    const start=performance.now()
+    const lerp=(a:number|null,b:number|null,t:number)=>b==null?null:a==null?b:a+(b-a)*t
+    const tick=(now:number)=>{
+      const raw=Math.min(1,(now-start)/360)
+      const e=1-Math.pow(1-raw,3)
+      const next=targetPoints.map((tp,i)=>({
+        ...tp,
+        low:lerp(fromPts[i]?.low??null,tp.low,e),
+        mid:lerp(fromPts[i]?.mid??null,tp.mid,e),
+        high:lerp(fromPts[i]?.high??null,tp.high,e)
+      }))
+      prevRef.current={mode:activeMode,pts:raw>=1?targetPoints:next}
+      setAnimPts(raw>=1?targetPoints:next)
+      if(raw<1)raf=requestAnimationFrame(tick)
+    }
+    raf=requestAnimationFrame(tick)
+    return ()=>cancelAnimationFrame(raf)
+  },[activeMode,ptSig])
+  const points=isReducedMotion()||prevRef.current.mode!==activeMode?targetPoints:animPts
 
   const validValues=points.flatMap(p=>[p.low,p.mid,p.high].filter((v):v is number=>v!=null))
   const rawMax=validValues.length?Math.max(...validValues):1
@@ -84,10 +115,12 @@ function ProspectFanChart({path,metric}:{path:Path;metric:string}){
           <text x={PL-8} y={yAt(tick)+4} textAnchor="end" fontSize="11" fill="currentColor" opacity="0.65">{activeMode==='roster'?`${Math.round(tick)}%`:fmt(tick,tick<10?1:0)}</text>
         </g>)}
         {years.map((year,index)=><text key={year} x={xAt(index)} y={H-8} textAnchor="middle" fontSize="11" fill="currentColor" opacity="0.65">+{year}</text>)}
-        {bandD&&<path d={bandD} fill={fill}/>}
-        {lineD&&<path d={lineD} fill="none" stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>}
+        {bandD&&<path className="curve-band" d={bandD} fill={fill}/>}
+        {lineD&&<path key={'pf-'+activeMode} className="curve-obs" pathLength={100} d={lineD} fill="none" stroke={stroke} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>}
+        {lineD&&<path className="curve-proj" d={lineD} fill="none" stroke={stroke} strokeOpacity=".45" strokeWidth="1.6" strokeDasharray="6 6"/>}
+        {validPoints[0]&&<circle className="curve-beacon" cx={xAt(validPoints[0].index)} cy={yAt(validPoints[0].mid!)} r="4.5" fill="none" stroke={stroke} strokeWidth="1.5"/>}
         {hover!=null&&<line className="chart-guide" x1={xAt(hover)} x2={xAt(hover)} y1={PT} y2={PT+chartH} stroke={stroke} strokeWidth="1" strokeDasharray="3 3" opacity="0.7"/>}
-        {validPoints.map(p=><circle key={p.year} cx={xAt(p.index)} cy={yAt(p.mid!)} r={hover===p.index?5:3} fill={stroke} stroke="var(--bg,#111)" strokeWidth="1.5" tabIndex={0} onFocus={()=>setHover(p.index)} onBlur={()=>setHover(null)}/>)}
+        {validPoints.map(p=><circle key={p.year} cx={xAt(p.index)} cy={yAt(p.mid!)} r={hover===p.index?5.5:3.2} fill={stroke} stroke="var(--bg,#111)" strokeWidth="1.5" tabIndex={0} onFocus={()=>setHover(p.index)} onBlur={()=>setHover(null)}/>)}
       </svg>
       {activePoint&&<div className="chart-tooltip" style={{left:`${Math.min(82,Math.max(18,(xAt(hover!)/W)*100))}%`}}>
         <strong>+{activePoint.year} · {unitLabel}</strong>
@@ -188,12 +221,12 @@ export function Prospect(){
           </div>
           {(fortyGauge||verticalGauge)&&<div className="peer-grid">
             {fortyGauge&&<div className="peer-card stack">
-              <div className="line"><small>{tr('40-yd percentile','40 码百分位')} ({pos})</small><strong>{fortyGauge.pct}th</strong></div>
+              <div className="line"><small>{tr('40-yd percentile','40 码百分位')} ({pos})</small><strong><AnimNum value={fortyGauge.pct} suffix="th"/></strong></div>
               <div className="pct-bar"><div className="pct-fill" style={{width:`${fortyGauge.pct}%`}}/></div>
               <small>n = {fortyGauge.n}</small>
             </div>}
             {verticalGauge&&<div className="peer-card stack">
-              <div className="line"><small>{tr('Vertical percentile','纵跳百分位')} ({pos})</small><strong>{verticalGauge.pct}th</strong></div>
+              <div className="line"><small>{tr('Vertical percentile','纵跳百分位')} ({pos})</small><strong><AnimNum value={verticalGauge.pct} suffix="th"/></strong></div>
               <div className="pct-bar"><div className="pct-fill" style={{width:`${verticalGauge.pct}%`}}/></div>
               <small>n = {verticalGauge.n}</small>
             </div>}
@@ -225,7 +258,7 @@ export function Prospect(){
     {result&&<section className="panel stack">
       <div className="line">
         <h2>{name||tr('Prospect','新秀')} · {pos}</h2>
-        <span>{tr('Expected roster seasons · next 10','未来十年预计在册赛季')} · <strong>{fmt(rosterYears(result),1)}</strong> <InfoTip term="roster"/></span>
+        <span>{tr('Expected roster seasons · next 10','未来十年预计在册赛季')} · <strong><AnimNum value={rosterYears(result)} decimals={1}/></strong> <InfoTip term="roster"/></span>
       </div>
       <p>{tr('Ranges assume roster presence.','区间以在册为条件。')}</p>
       <ProspectFanChart path={result} metric={metric}/>
@@ -319,10 +352,10 @@ export function Draft(){
     </div>
     {pending?<div className="empty"><h3>{tr('Awaiting open prospect data','等待公开新秀数据')}</h3><p>{tr('This class has no verified records yet. Evaluate a prospect manually.','此届暂无已验证名单。可手动评估新秀。')}</p><button onClick={()=>go('prospect')}>{tr('Custom prospect','自定义新秀')}<ArrowUpRight/></button></div>:!rows?<Waiting error={error}/>:<>
       <div className="kpi-strip">
-        <div><small>{tr('Entries','记录数')}</small><strong>{fmt(rows.length)}</strong></div>
-        <div><small>{tr('Measured testing','有效体测')}</small><strong>{fmt(measuredCount)}</strong></div>
-        <div><small>{tr('Median 40 yd','40 码中位数')}</small><strong>{medianForty!=null?`${fmt(medianForty,2)} s`:'—'}</strong></div>
-        <div><small>{tr('Top test %ile','最高体测百分位')}</small><strong>{topTest!=null?fmt(topTest):'—'}</strong></div>
+        <div><small>{tr('Entries','记录数')}</small><strong><AnimNum value={rows.length}/></strong></div>
+        <div><small>{tr('Measured testing','有效体测')}</small><strong><AnimNum value={measuredCount}/></strong></div>
+        <div><small>{tr('Median 40 yd','40 码中位数')}</small><strong>{medianForty!=null?<AnimNum value={medianForty} decimals={2} suffix=" s"/>:'—'}</strong></div>
+        <div><small>{tr('Top test %ile','最高体测百分位')}</small><strong>{topTest!=null?<AnimNum value={topTest}/>:'—'}</strong></div>
       </div>
       <p>{fmt(rows.length)} {tr('records · Missing tests are unranked. Manual entries use the latest drafted class as reference. Slot baseline is median roster years in the first five seasons of nearby picks from older classes.','条记录 · 体测缺失不排名，手动录入参考最近一届。顺位基准为往届相邻顺位前五季在册年数中位数。')}</p>
       <p>{tr('Position value: median pick in the previous five classes with at least five selections. Lower means earlier.','位置价值：前五届至少五次入选的同位置顺位中位数，越低越靠前。')}
@@ -386,16 +419,16 @@ export function Depth(){
       <div className="kpi-strip">
         <div className="stack">
           <small>{tr('Pass rate','传球比率')}</small>
-          <strong>{pct(ratio?.[0])}</strong>
+          <strong><AnimNum value={ratio?.[0]} asPct/></strong>
           <div className="pct-bar"><div className="pct-fill" style={{width:`${passRatePct}%`}}/></div>
         </div>
         <div className="stack">
           <small>{tr('Yards / target','每次目标码数')}</small>
-          <strong>{fmt(ratio?.[1],2)}</strong>
+          <strong><AnimNum value={ratio?.[1]} decimals={2}/></strong>
         </div>
         <div className="stack">
           <small>{tr('Scheme similarity','体系相似度')}</small>
-          <strong>{pct(compatibility)}</strong>
+          <strong><AnimNum value={compatibility} asPct/></strong>
           {compatibility!=null&&<div className="pct-bar"><div className="pct-fill" style={{width:`${compatPct}%`}}/></div>}
         </div>
       </div>
@@ -430,7 +463,7 @@ function Score({scores,title}:{scores:Scores|undefined;title:string}){
       <h2 style={{margin:0}}>{title}</h2>
       <span className={`delta-pill ${deltaClass(gain,0.0005)}`}>{tr('vs baseline','较基准')} {fmtDelta(gain,3)}</span>
     </div>
-    <div className="summary" style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:'10px 14px'}}>{Object.entries({N:scores.n,MAE:scores.mae,RMSE:scores.rmse,[tr('Baseline MAE','基准 MAE')]:scores.baseline}).map(([name,value])=><div key={name} style={{minWidth:0}}><small>{name}</small><strong>{fmt(value,3)}</strong></div>)}</div>
+    <div className="summary" style={{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:'10px 14px'}}>{Object.entries({N:scores.n,MAE:scores.mae,RMSE:scores.rmse,[tr('Baseline MAE','基准 MAE')]:scores.baseline}).map(([name,value])=><div key={name} style={{minWidth:0}}><small>{name}</small><strong><AnimNum value={value} decimals={3}/></strong></div>)}</div>
     <p>{scores.coverage!=null?tr('80% interval coverage: ','80% 区间实际覆盖率：')+pct(scores.coverage):'Brier: '+fmt(scores.brier,4)+' · '+tr('Predicted / observed ','预测 / 实际 ')+pct(scores.predicted)+' / '+pct(scores.actual)} <InfoTip term="brier"/></p>
     <p>{tr('Live component weights · Holdout component MAE','当前模型权重 · 测试集组件 MAE')} · {tr('Training / calibration','训练 / 校准')} {fmt(scores.training)} / {fmt(scores.calibration)}</p>
     {(scores.training<35||scores.calibration<35)&&<p>{tr('Sparse role: shared estimates or residual ranges are pooled across positions.','该位置样本稀少，使用跨位置共享估计或残差区间。')}</p>}
@@ -471,9 +504,9 @@ export function Lab(){
     </div>
     <section className="panel stack"><div className="line"><h2>{tr('Career replay','生涯回测')} · {rows.length}</h2><input value={query} onChange={event=>setQuery(event.target.value)} placeholder={tr('Find a player','搜索球员')}/></div>
       {replay.value&&<div className="kpi-strip">
-        <div><small>{tr('Evaluated','评估样本')}</small><strong>{fmt(rows.length)}</strong></div>
-        <div><small>{tr('Stayed %','实际留队率')}</small><strong>{pct(stayedRate)}</strong></div>
-        <div><small>{tr('Avg weeks error','平均周数误差')}</small><strong>{avgWeeksErr!=null?fmt(avgWeeksErr,2):'—'}</strong></div>
+        <div><small>{tr('Evaluated','评估样本')}</small><strong><AnimNum value={rows.length}/></strong></div>
+        <div><small>{tr('Stayed %','实际留队率')}</small><strong><AnimNum value={stayedRate} asPct/></strong></div>
+        <div><small>{tr('Avg weeks error','平均周数误差')}</small><strong>{avgWeeksErr!=null?<AnimNum value={avgWeeksErr} decimals={2}/>:'—'}</strong></div>
       </div>}
       {!replay.value?<Waiting error={replay.error}/>:<div className="tablewrap replay" tabIndex={0}><table><thead><tr>{[tr('Player','球员'),tr('Stay %','留队率'),tr('Stayed','留队结果'),tr('Weeks forecast','激活周预测'),tr('Weeks observed','激活周实际'),tr('Production forecast','产量预测'),tr('Production observed','产量实际')].map(name=><th key={name}>{name}</th>)}</tr></thead><tbody>{rows.map(([key,line])=>{
         const weekDiff=line[6]!=null?line[6]-line[5]:null

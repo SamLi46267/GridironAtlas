@@ -1,6 +1,6 @@
-import {useState,useEffect,useMemo,type CSSProperties,type PointerEvent} from 'react'
+import {useState,useEffect,useMemo,useRef,type CSSProperties,type PointerEvent} from 'react'
 import {ArrowLeftRight,Download,Search,ChevronRight,Plus,X,SlidersHorizontal,ArrowUpRight,RefreshCw,Award} from 'lucide-react'
-import {card,colors,Emblem,fmtDelta,fmtHeight,fmtWeight,InfoTip,Portrait,outlook,fmt,label,pct,post,ReviewButton,rosterYears,statList,teams,useAtlas,useFile,Waiting,TierBadge,tierAt,tierLabels,type Path,type Profile,type Row} from './data'
+import {AnimNum,card,colors,Emblem,fmtDelta,fmtHeight,fmtWeight,InfoTip,isReducedMotion,Portrait,outlook,fmt,label,pct,post,ReviewButton,rosterYears,statList,teams,useAtlas,useFile,Waiting,TierBadge,tierAt,tierLabels,type Path,type Profile,type Row} from './data'
 
 const compareColors=['var(--mint)','var(--gold)','var(--sky)']
 
@@ -129,7 +129,7 @@ function Curve({profile,path,baseline,horizon,metric,component,full}:{
     isFuture:false
   }))
   const base=history.at(-1)!
-  const future:CurvePoint[]=path.slice(0,horizon).map((line,index)=>{
+  const futureTarget:CurvePoint[]=path.slice(0,horizon).map((line,index)=>{
     const baseLine=baseline?.[index]
     const pt=survival?line[0]:(line[component]??line[2])
     const bPt=baseLine?(survival?baseLine[0]:(baseLine[component]??baseLine[2])):undefined
@@ -143,23 +143,61 @@ function Curve({profile,path,baseline,horizon,metric,component,full}:{
       isFuture:true
     }
   })
-  const values=[...history,...future]
-  const showBaseline=!!baseline&&future.some(item=>item.base!=null&&item.point!=null&&Math.abs(item.point-item.base)>(survival?0.001:0.05))
-  const max=survival?1:Math.max(1,...values.map(row=>row.point||0),...future.map(row=>row.high||0),...future.map(row=>row.base||0))
+  const morphKey=`${profile.id}|${metric}|${full}|${horizon}|${component}`
+  const targetSig=futureTarget.map(p=>`${p.point??''},${p.low??''},${p.high??''},${p.roster??''}`).join(';')
+  const [future,setFuture]=useState<CurvePoint[]>(futureTarget)
+  const prevFutureRef=useRef<{key:string;pts:CurvePoint[]}>({key:morphKey,pts:futureTarget})
+  useEffect(()=>{
+    const prev=prevFutureRef.current
+    if(isReducedMotion()||prev.key!==morphKey||prev.pts.length!==futureTarget.length){
+      prevFutureRef.current={key:morphKey,pts:futureTarget}
+      setFuture(futureTarget)
+      return
+    }
+    const fromPts=prev.pts
+    let raf=0
+    const start=performance.now()
+    const duration=380
+    const lerp=(a:number|undefined|null,b:number|undefined|null,t:number):number|undefined=>{
+      if(b==null)return undefined
+      if(a==null)return b
+      return a+(b-a)*t
+    }
+    const tick=(now:number)=>{
+      const raw=Math.min(1,(now-start)/duration)
+      const e=1-Math.pow(1-raw,3)
+      const next=futureTarget.map((tp,i)=>({
+        ...tp,
+        point:lerp(fromPts[i]?.point,tp.point,e)??null,
+        low:lerp(fromPts[i]?.low,tp.low,e),
+        high:lerp(fromPts[i]?.high,tp.high,e),
+        roster:lerp(fromPts[i]?.roster,tp.roster,e)
+      }))
+      prevFutureRef.current={key:morphKey,pts:raw>=1?futureTarget:next}
+      setFuture(raw>=1?futureTarget:next)
+      if(raw<1)raf=requestAnimationFrame(tick)
+    }
+    raf=requestAnimationFrame(tick)
+    return ()=>cancelAnimationFrame(raf)
+  },[morphKey,targetSig])
+  const activeFuture=isReducedMotion()||prevFutureRef.current.key!==morphKey?futureTarget:future
+  const values=[...history,...activeFuture]
+  const showBaseline=!!baseline&&activeFuture.some(item=>item.base!=null&&item.point!=null&&Math.abs(item.point-item.base)>(survival?0.001:0.05))
+  const max=survival?1:Math.max(1,...values.map(row=>row.point||0),...activeFuture.map(row=>row.high||0),...futureTarget.map(row=>row.high||0),...activeFuture.map(row=>row.base||0))
   const tick=survival?.25:Math.max(1,Math.ceil(max/4/Math.pow(10,Math.floor(Math.log10(max/4))))*Math.pow(10,Math.floor(Math.log10(max/4))))
   const xpos=(index:number)=>59+(index/Math.max(values.length-1,1))*651
   const ypos=(val:number)=>200-(Math.max(0,val)/(tick*4))*177
   const start=history.length-1
   const linePath=(list:Array<{point:number|null}>,offset:number)=>list.map((row,index)=>row.point==null?'':((index&&list[index-1].point!=null?'L':'M')+xpos(offset+index)+' '+ypos(row.point))).join(' ')
   const band=(base.point==null?'':xpos(start)+','+ypos(base.point)+' ')+
-    future.map((row,index)=>xpos(index+start+1)+','+ypos(row.high??row.point??0)).concat(
-      future.map((row,index)=>xpos(index+start+1)+','+ypos(row.low??row.point??0)).reverse()
+    activeFuture.map((row,index)=>xpos(index+start+1)+','+ypos(row.high??row.point??0)).concat(
+      activeFuture.map((row,index)=>xpos(index+start+1)+','+ypos(row.low??row.point??0)).reverse()
     ).join(' ')
-  const highStroke=future.length&&base.point!=null?`M${xpos(start)} ${ypos(base.point)} `+future.map((row,index)=>`L${xpos(index+start+1)} ${ypos(row.high??row.point??0)}`).join(' '):''
-  const lowStroke=future.length&&base.point!=null?`M${xpos(start)} ${ypos(base.point)} `+future.map((row,index)=>`L${xpos(index+start+1)} ${ypos(row.low??row.point??0)}`).join(' '):''
+  const highStroke=activeFuture.length&&base.point!=null?`M${xpos(start)} ${ypos(base.point)} `+activeFuture.map((row,index)=>`L${xpos(index+start+1)} ${ypos(row.high??row.point??0)}`).join(' '):''
+  const lowStroke=activeFuture.length&&base.point!=null?`M${xpos(start)} ${ypos(base.point)} `+activeFuture.map((row,index)=>`L${xpos(index+start+1)} ${ypos(row.low??row.point??0)}`).join(' '):''
   const obsIndices=history.map((row,index)=>row.point!=null?index:-1).filter(i=>i>=0)
   const obsArea=obsIndices.length>1?`M${xpos(obsIndices[0])} 200 `+obsIndices.map(i=>`L${xpos(i)} ${ypos(history[i].point!)}`).join(' ')+` L${xpos(obsIndices[obsIndices.length-1])} 200 Z`:''
-  const baseLinePath=showBaseline?linePath([{point:base.point},...future.map(row=>({point:row.base??null}))],start):''
+  const baseLinePath=showBaseline?linePath([{point:base.point},...activeFuture.map(row=>({point:row.base??null}))],start):''
   const formatVal=(point:number)=>survival?pct(point):fmt(point,1)
   const hovered=hoverIdx!=null?values[hoverIdx]:null
   const hoverPct=hoverIdx!=null?(xpos(hoverIdx)/740)*100:0
@@ -184,21 +222,23 @@ function Curve({profile,path,baseline,horizon,metric,component,full}:{
           <linearGradient id="obsArea" x2="0" y2="1"><stop stopColor="var(--mint)" stopOpacity=".24"/><stop offset="1" stopColor="var(--mint)" stopOpacity=".01"/></linearGradient>
         </defs>
         {[0,1,2,3,4].map(index=><g key={index}><path d={'M59 '+ypos(tick*index)+' H710'} stroke="var(--line)" strokeDasharray="4 5"/><text x="45" y={ypos(tick*index)+5} textAnchor="end">{formatVal(tick*index)}</text></g>)}
-        {obsArea&&<path d={obsArea} fill="url(#obsArea)"/>}
+        {obsArea&&<path className="curve-band" key={'oa-'+morphKey} d={obsArea} fill="url(#obsArea)"/>}
         {!survival&&component===2&&<>
-          <polygon points={band} fill="url(#range)"/>
+          <polygon className="curve-band" points={band} fill="url(#range)"/>
           {highStroke&&<path d={highStroke} fill="none" stroke="var(--gold)" strokeOpacity=".42" strokeWidth="1.2" strokeDasharray="3 4"/>}
           {lowStroke&&<path d={lowStroke} fill="none" stroke="var(--gold)" strokeOpacity=".42" strokeWidth="1.2" strokeDasharray="3 4"/>}
         </>}
         <line x1={xpos(start)} x2={xpos(start)} y1={18} y2={200} stroke="#718197" strokeDasharray="4 4"/>
         <text x={xpos(start)} y={12} textAnchor="middle" fill="#8b9ab0" fontSize="10" fontWeight="600">{tr('Now','当前')}</text>
         {showBaseline&&baseLinePath&&<path d={baseLinePath} fill="none" stroke="var(--muted,#8b9ab0)" strokeOpacity=".65" strokeWidth="2.1" strokeDasharray="4 4"/>}
-        <path d={linePath(history,0)} fill="none" stroke="var(--mint)" strokeWidth="3.3" strokeLinejoin="round"/>
-        <path d={linePath([base,...future],start)} fill="none" stroke="var(--gold)" strokeWidth="3.3" strokeDasharray="8 5"/>
+        <path key={'obs-'+morphKey} className="curve-obs" pathLength={100} d={linePath(history,0)} fill="none" stroke="var(--mint)" strokeWidth="3.3" strokeLinejoin="round"/>
+        <path className="curve-proj" d={linePath([base,...activeFuture],start)} fill="none" stroke="var(--gold)" strokeWidth="3.3" strokeDasharray="8 5"/>
+        {base.point!=null&&<circle className="curve-beacon" cx={xpos(start)} cy={ypos(base.point)} r="5.5" fill="none" stroke="var(--mint)" strokeWidth="2"/>}
         {hoverIdx!=null&&<line className="chart-guide" x1={xpos(hoverIdx)} x2={xpos(hoverIdx)} y1={18} y2={200}/>}
         {values.map((row,index)=>{
           const isHot=hoverIdx===index
           return <g key={row.year}>
+            {isHot&&row.point!=null&&<circle cx={xpos(index)} cy={ypos(row.point)} r="10" fill={index<=start?'var(--mint)':'var(--gold)'} opacity=".22"/>}
             {row.point!=null&&<circle cx={xpos(index)} cy={ypos(row.point)} r={isHot?6.8:4.4} stroke="var(--panel)" strokeWidth="2" fill={index<=start?'var(--mint)':'var(--gold)'}><title>{row.year} · {formatVal(row.point)}</title></circle>}
             {(index%labelEvery===0||index===values.length-1||index===start)&&<text x={xpos(index)} y="226" textAnchor="middle">{row.year}</text>}
           </g>
@@ -232,6 +272,19 @@ function Detail({profile,year,team}:{profile:Profile;year:number;team:string}){
   const [busy,setBusy]=useState(false)
   const [component,setComponent]=useState(2)
   const [fullCareer,setFullCareer]=useState(false)
+  const heroRef=useRef<HTMLElement>(null)
+  function onHeroMove(event:PointerEvent<HTMLElement>){
+    if(isReducedMotion()||!heroRef.current)return
+    const rect=event.currentTarget.getBoundingClientRect()
+    const nx=((event.clientX-rect.left)/Math.max(rect.width,1)-0.5)*2
+    const ny=((event.clientY-rect.top)/Math.max(rect.height,1)-0.5)*2
+    heroRef.current.style.setProperty('--hx',nx.toFixed(3))
+    heroRef.current.style.setProperty('--hy',ny.toFixed(3))
+  }
+  function onHeroLeave(){
+    heroRef.current?.style.setProperty('--hx','0')
+    heroRef.current?.style.setProperty('--hy','0')
+  }
   const latest=profile.history.at(-1)!
   const selected=profile.history.find(season=>season.year===year)??latest
   const club=year&&selected.teams.includes(team)?team:selected.team
@@ -299,7 +352,7 @@ function Detail({profile,year,team}:{profile:Profile;year:number;team:string}){
     catch{setError(true)}finally{setBusy(false)}
   }
   return <article className="detail">
-    <section className="hero" style={{'--team-tint':colors[club]||'#3e8493'} as CSSProperties}>
+    <section ref={heroRef} className="hero" style={{'--team-tint':colors[club]||'#3e8493'} as CSSProperties} onPointerMove={onHeroMove} onPointerLeave={onHeroLeave}>
       <div className="yard"/><Helmet row={{team:club,number:selected.number}}/><Portrait row={row} large/>
       <div className="heroText">
         <div className="position"><span>{selected.pos}</span>{teams[club]||club}{Number(selected.number)>0?'  ·  #'+selected.number:''}</div>
@@ -317,7 +370,7 @@ function Detail({profile,year,team}:{profile:Profile;year:number;team:string}){
     <section className="metrics">{line.map(stat=>{
       const val=selected.stats[stat]
       const isPeak=profile.history.length>1&&val!=null&&val>0&&val===statMax[stat]
-      return <div key={stat}><small>{label(stat,cn)}</small><strong>{fmt(val,1)}</strong><span>{selected.year} {tr('season','赛季')}{isPeak?' · ★ '+tr('Peak','巅峰'):''}</span></div>
+      return <div key={stat}><small>{label(stat,cn)}</small><strong><AnimNum value={val} decimals={1}/></strong><span>{selected.year} {tr('season','赛季')}{isPeak?' · ★ '+tr('Peak','巅峰'):''}</span></div>
     })}</section>
     {selected!==latest&&<small>{tr('Forecasts and comparisons use the latest roster season: ','预测与对比基于最近在册赛季：')}{latest.year} · {latest.pos} · {latest.team}</small>}
     <div className="tabs">{[tr('Career forecast','生涯预测'),tr('What-If','情景模拟'),tr('Season log','赛季数据')].map((name,index)=><button key={name} className={tab===index?'active':''} onClick={()=>{setTab(index);setComponent(2)}}>{name}</button>)}</div>
@@ -333,8 +386,7 @@ function Detail({profile,year,team}:{profile:Profile;year:number;team:string}){
           const isPeak=profile.history.length>1&&val!=null&&val>0&&val===maxV
           const showBar=(stat===line[0]||stat==='active_weeks')&&val!=null&&val>0&&maxV>0
           return <td key={stat} className={isPeak?'cell-peak':''}>
-            {showBar&&<span className="inline-bar" style={{width:`${Math.min(100,(val/maxV)*100)}%`}} aria-hidden="true"/>}
-            <span>{fmt(val,1)}</span>
+            {showBar?<span className="inline-bar" style={{'--bar':`${Math.min(100,(val/maxV)*100)}%`} as CSSProperties}>{fmt(val,1)}</span>:fmt(val,1)}
           </td>
         })}
       </tr>)}</tbody></table></section>:<>
@@ -352,7 +404,7 @@ function Detail({profile,year,team}:{profile:Profile;year:number;team:string}){
         <option value="active_weeks">{label('active_weeks',cn)}</option><option value="roster">{label('roster',cn)}</option>
       </select><div className="segments">{data.horizons.map(year=><button className={horizon===year?'selected':''} key={year} onClick={()=>setHorizon(year)}>{year}{tr('Y','年')}</button>)}</div></div>
       <div className="line sub">
-        <span>{row.last+horizon} · {tr('Forecast','预测')} <b>{readout(point)}</b>
+        <span>{row.last+horizon} · {tr('Forecast','预测')} <b><AnimNum value={point} decimals={1} asPct={roster}/></b>
           {showScenarioDelta&&<span className={'delta-pill '+(scenarioDelta>0?'is-up':scenarioDelta<0?'is-down':'is-flat')}>{roster?fmtDelta(scenarioDelta*100,1,'%'):fmtDelta(scenarioDelta,1)} {tr('vs base','较基准')}</span>}
         </span>
         <div className="actions">
@@ -364,8 +416,8 @@ function Detail({profile,year,team}:{profile:Profile;year:number;team:string}){
         </div>
       </div>
       <Curve profile={profile} path={curve} baseline={tab===1?baseCurve:undefined} horizon={horizon} metric={metric} component={component} full={fullCareer}/>
-      <div className="summary">{!roster&&component===2&&[tr('Floor','下沿'),tr('Median','中位数'),tr('Ceiling','上沿')].map((name,index)=><div key={name}><small>{name}</small><strong>{fmt(result[index+1],1)}</strong></div>)}<div><small>{tr('Roster probability','留队概率')}<InfoTip term="roster"/></small><strong>{pct(result[0])}</strong></div></div>
-      <div className="line"><span>{tr('Expected roster seasons · next 10','未来十年预计在册赛季')} <b className="gold">{fmt(rosterYears(path),1)}</b></span>
+      <div className="summary">{!roster&&component===2&&[tr('Floor','下沿'),tr('Median','中位数'),tr('Ceiling','上沿')].map((name,index)=><div key={name}><small>{name}</small><strong><AnimNum value={result[index+1]} decimals={1}/></strong></div>)}<div><small>{tr('Roster probability','留队概率')}<InfoTip term="roster"/></small><strong><AnimNum value={result[0]} asPct/></strong></div></div>
+      <div className="line"><span>{tr('Expected roster seasons · next 10','未来十年预计在册赛季')} <b className="gold"><AnimNum value={rosterYears(path)} decimals={1}/></b></span>
         {metric!=='active_weeks'&&<button className="text" onClick={()=>{setTarget('active_weeks');setComponent(2)}}>{tr('Median active weeks','激活周数中位数')} · {fmt(path[horizon-1][2],1)}<ArrowUpRight/></button>}
       </div>
       <p>{row.last<data.end?tr('Retrospective estimate using the modern model. ','现代模型回顾估计。'):tr('Latest season may be partial. ','当前赛季可能尚未结束。')}
@@ -470,8 +522,11 @@ function CompareChart({profiles,find,metric,setMetric,sharedMetric}:{
         {hoverIdx!=null&&<line className="chart-guide" x1={xpos(hoverIdx)} x2={xpos(hoverIdx)} y1={16} y2={194}/>}
         {series.map(s=>{
           const d=s.pts.map((v,i)=>v==null?'':((i&&s.pts[i-1]!=null?'L':'M')+xpos(i)+' '+ypos(v))).join(' ')
+          const projD=s.pts.map((v,i)=>v==null?'':((i&&s.pts[i-1]!=null?'L':'M')+xpos(i)+' '+ypos(v))).join(' ')
           return <g key={s.id}>
-            <path d={d} fill="none" stroke={s.color} strokeWidth="2.8" strokeLinejoin="round"/>
+            <path key={metric+'-'+s.id} className="curve-obs" pathLength={100} d={d} fill="none" stroke={s.color} strokeWidth="2.8" strokeLinejoin="round"/>
+            <path className="curve-proj" d={projD} fill="none" stroke={s.color} strokeOpacity=".3" strokeWidth="1.6" strokeDasharray="6 6"/>
+            {s.pts[0]!=null&&<circle className="curve-beacon" cx={xpos(0)} cy={ypos(s.pts[0]!)} r="4.5" fill="none" stroke={s.color} strokeWidth="1.6"/>}
             {s.pts.map((v,i)=>v!=null&&<circle key={i} cx={xpos(i)} cy={ypos(v)} r={hoverIdx===i?5.6:3.2} fill={s.color} stroke="var(--panel)" strokeWidth="1.6"/>)}
           </g>
         })}
@@ -506,7 +561,12 @@ export function Compare({ids,setIds,players}:{ids:string[];setIds:(ids:string[])
     return ()=>controller.abort()
   },[ids,current.id])
   const presets=useMemo(()=>{
-    const byVal=(pos:string)=>players.filter(row=>row.pos===pos).sort((a,b)=>(b.value??b.peak??-1)-(a.value??a.peak??-1)).slice(0,3).map(row=>row.id)
+    const byVal=(pos:string)=>{
+      const active=players.filter(row=>row.pos===pos&&row.last===data.end&&row.value!=null&&row.value>0)
+        .sort((a,b)=>(b.value??-1)-(a.value??-1))
+      const pool=active.length>=3?active:players.filter(row=>row.pos===pos).sort((a,b)=>(b.value??b.peak??-1)-(a.value??a.peak??-1))
+      return pool.slice(0,3).map(row=>row.id)
+    }
     const rookies=players.filter(row=>tierAt(row).rookie).sort((a,b)=>(tierAt(a).rookie!-tierAt(b).rookie!)||((tierAt(b).percentile??-1)-(tierAt(a).percentile??-1))).slice(0,3).map(row=>row.id)
     return [
       {label:tr('Top QBs','顶级四分卫'),ids:byVal('QB')},
@@ -514,7 +574,7 @@ export function Compare({ids,setIds,players}:{ids:string[];setIds:(ids:string[])
       {label:tr('Top RBs','顶级跑卫'),ids:byVal('RB')},
       {label:tr('Top Rookies','顶级新秀'),ids:rookies}
     ].filter(item=>item.ids.length>=2)
-  },[players,cn])
+  },[players,cn,data.end])
   const sharedMetric=useMemo(()=>{
     if(profiles.length<2)return null
     const metrics=profiles.map(profile=>data.roles[find.get(profile.id)!.pos][0])
@@ -555,7 +615,7 @@ export function Compare({ids,setIds,players}:{ids:string[];setIds:(ids:string[])
             const isLead=profiles.length>1&&val!=null&&leaders[stat]!=null&&val>0&&val===leaders[stat]&&profiles.filter(p=>p.history.at(-1)!.stats[stat]!=null).length>=2
             return <div className="line" key={stat}><span>{label(stat,cn)}</span><b>{fmt(val,1)}{isLead&&<span className="leader-badge" title={tr('Leader','领先')}><Award size={12}/></span>}</b></div>
           })}
-          <div className="line"><span>{tr('Roster years · next 10','未来十年在册赛季')}</span><b>{fmt(rYrs,1)}{isRosterLead&&<span className="leader-badge" title={tr('Leader','领先')}><Award size={12}/></span>}</b></div>
+          <div className="line"><span>{tr('Roster years · next 10','未来十年在册赛季')}</span><b><AnimNum value={rYrs} decimals={1}/>{isRosterLead&&<span className="leader-badge" title={tr('Leader','领先')}><Award size={12}/></span>}</b></div>
           <h3>{tr('Median active weeks · roster probability','激活周数中位数 · 留队概率')}</h3>
           {[1,3,5,10].map(year=>{
             const wVal=profile.forecast[year-1][2]

@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {AlertCircle,CheckCircle2,Copy,Download,ExternalLink,RefreshCw} from 'lucide-react'
-import {download,fmt,fmtDelta,label,pct,post,useAtlas,useFile,Waiting,type Evidence,type Profile} from './data'
+import {AnimNum,download,fmt,fmtDelta,label,pct,post,useAtlas,useFile,Waiting,type Evidence,type Profile} from './data'
 
 const chats:Record<string,string>={
   ChatGPT:'https://chatgpt.com/',Claude:'https://claude.ai/new',Gemini:'https://gemini.google.com/app',DeepSeek:'https://chat.deepseek.com/'
@@ -147,6 +147,7 @@ function Workspace({evidence}:{evidence:Evidence}){
         {chats[provider]&&<a href={chats[provider]} target="_blank" rel="noopener noreferrer">{tr('Open ','打开 ')}{provider} <ExternalLink/></a>}
         <button disabled={!valid} onClick={()=>save('scouting.json',{prompt:task,evidence:snapshot})}><Download/>{tr('Export packet','导出证据包')}</button>
       </div>
+      {busy&&<div className="ai-thinking" role="progressbar" aria-label={tr('Analyzing…','分析中…')}/>}
       {notice?<p role="status" className={'inline '+(noticeTone==='error'?'delta-pill is-down':noticeTone==='ok'?'delta-pill is-up':'')}>{noticeTone==='error'?<AlertCircle/>:noticeTone==='ok'?<CheckCircle2/>:null}{notice}</p>:<p role="status"/>}
       {!local&&<p>{tr('Prefer a direct connection? The ','需要直连？请使用')}<a href="https://github.com/SamLi46267/GridironAtlas#direct-ai-connections-local-edition-only" target="_blank" rel="noopener noreferrer">{tr('local edition','本地版')}</a>{tr(' supports Ollama and the OpenAI API.','，支持 Ollama 和 OpenAI API。')}</p>}
     </section>
@@ -156,7 +157,7 @@ function Workspace({evidence}:{evidence:Evidence}){
       {comparable&&<div className="ai-delta-card stack">
         <div className="summary">
           <div><small>GridironAtlas</small><strong>{format(modelValue)}</strong></div>
-          <div><small>{tr('AI estimate','AI 估计')}</small><strong>{format(estimate)}</strong></div>
+          <div><small>{tr('AI estimate','AI 估计')}</small><strong><AnimNum value={estimate} decimals={2} asPct={metric==='roster'}/></strong></div>
           <div><small>{tr('Difference','差值')}</small><span className={'delta-pill '+deltaClass}>{metric==='roster'?fmtDelta(delta*100,2,' pp'):fmtDelta(delta,2)}</span></div>
         </div>
         <div className="stack">

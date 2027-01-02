@@ -1,6 +1,6 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Download, Maximize2, Minimize2, Pause, Play, RotateCcw} from 'lucide-react'
-import {card, Emblem, InfoTip, TierBadge, tierAt, fmt, pct, ReviewButton, useAtlas} from './data'
+import {card, Emblem, InfoTip, isReducedMotion, TierBadge, tierAt, fmt, pct, ReviewButton, useAtlas} from './data'
 
 const roles = ['QB','RB','FB','WR','TE','OT','G','C','EDGE','DT','LB','CB','S','K','P','LS','KR','PR']
 const discovery = [
@@ -74,8 +74,10 @@ const offensive=[[13,23],[15,73],[23,36],[24,43],[24,50],[24,57],[23,64],[20,81]
 const defensive=[[74,14],[58,85],[42,38],[40,46],[40,54],[42,62],[51,28],[51,50],[51,72],[68,42],[68,62]]
 function Playbook({play,answer,role}:{play:number;answer:number;role:string}){
   const {tr}=useAtlas()
-  const [motion,setMotion]=useState(()=>typeof matchMedia==='undefined'||!matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [replay,setReplay]=useState(0)
+  const [motion,setMotion]=useState(()=>!isReducedMotion())
+  const [speed,setSpeed]=useState<0.5|1|1.5>(1)
+  const [progress,setProgress]=useState(()=>isReducedMotion()?0.65:0)
+  const lastRef=useRef<number|null>(null)
   const reverse=play%2===1
   const focus=roles.indexOf(role)
   const defense=focus>=8&&focus<=12
@@ -83,15 +85,60 @@ function Playbook({play,answer,role}:{play:number;answer:number;role:string}){
   const highlight=[8,9,10,0,7,2,3,4,2,4,7,1,9,9,9,4,0,0][focus]??8
   const branch=answer<0?play%4:answer
   const yardLabels=['10','20','30','40','50','40','30','20','10']
+  useEffect(()=>{
+    if(!motion||isReducedMotion()){lastRef.current=null;return}
+    let raf=0
+    const cycleMs=4000
+    const tick=(now:number)=>{
+      const prev=lastRef.current??now
+      lastRef.current=now
+      const dt=Math.min(80,now-prev)
+      setProgress(p=>(p+(dt*speed)/cycleMs)%1)
+      raf=requestAnimationFrame(tick)
+    }
+    raf=requestAnimationFrame(tick)
+    return ()=>{cancelAnimationFrame(raf);lastRef.current=null}
+  },[motion,speed,play,branch])
+  useEffect(()=>{
+    if(isReducedMotion()){setMotion(false);setProgress(0.65)}
+  },[play,branch])
+  const ease=(u:number)=>u<0.5?2*u*u:1-Math.pow(-2*u+2,2)/2
+  const runFrac=progress<0.15?0:progress>0.85?1:ease((progress-0.15)/0.7)
+  const phaseLabel=progress<0.15?tr('Pre-snap','开球前'):progress<0.85?tr('Live play','战术执行'):tr('Read','阅读结果')
+  const sampleRoute=(from:number,top:number,to:number,end:number,u:number)=>{
+    const midX=(from+to)/2
+    if(u<=0.5){
+      const k=u*2
+      return [from+(midX-from)*k,top] as const
+    }
+    const k=(u-0.5)*2
+    return [midX+(to-midX)*k,top+(end-top)*k] as const
+  }
+  const activeBall=(()=>{
+    if(special||runFrac<=0)return null
+    const qbX=28+offensive[8][0]+(play%3)*1.5
+    const qbY=reverse?100-offensive[8][1]:offensive[8][1]
+    const targetIdx=defense?0:highlight
+    const [ac,dw]=offensive[targetIdx]??offensive[0]
+    const from=28+ac+(play%3)*1.5
+    const top=reverse?100-dw:dw
+    const travel=targetIdx===highlight?([24,9,42,13][branch]):9+targetIdx
+    const to=Math.max(16,Math.min(144,from+travel))
+    const end=Math.max(8,Math.min(92,top+((targetIdx+play+branch)%5-2)*7))
+    const [tx,ty]=sampleRoute(from,top,to,end,runFrac)
+    const u=Math.max(0,Math.min(1,(runFrac-0.28)/0.52))
+    if(u<=0)return {x:qbX,y:qbY}
+    return {x:qbX+(tx-qbX)*u,y:qbY+(ty-qbY)*u-Math.sin(u*Math.PI)*6}
+  })()
   return <div className="play">
     <div className="line">
       <small>{tr('Play','战术')} {String(play+1).padStart(2,'0')} · {role}</small>
       <div className="actions">
-        <button type="button" className="icon" aria-label={tr('Replay','重播')} onClick={()=>{setMotion(true);setReplay(n=>n+1)}}><RotateCcw/></button>
+        <button type="button" className="icon" aria-label={tr('Replay','重播')} onClick={()=>{setProgress(0);lastRef.current=null;setMotion(true)}}><RotateCcw/></button>
         <button type="button" className="icon" aria-label={tr('Play / pause','播放 / 暂停')} onClick={()=>setMotion(m=>!m)}>{motion?<Pause/>:<Play/>}</button>
       </div>
     </div>
-    <svg key={play+'-'+branch+'-'+motion+'-'+replay} role="img" aria-label={tr('11 offense and 11 defense. Gold marks your assignment.','进攻防守各十一人，金色代表你的任务。')} viewBox="0 0 160 100">
+    <svg role="img" aria-label={tr('11 offense and 11 defense. Gold marks your assignment.','进攻防守各十一人，金色代表你的任务。')} viewBox="0 0 160 100">
       <defs>
         <marker id="pb-arrow-gold" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="4.5" markerHeight="4.5" orient="auto">
           <path d="M0 1 L7 4 L0 7 Z" fill="#ffc059"/>
@@ -143,11 +190,17 @@ function Playbook({play,answer,role}:{play:number;answer:number;role:string}){
         const travel=active?([24,9,42,13][branch]):attack?(slot<2?31+play%7:9+slot):-(8+(slot*play)%12)
         const to=Math.max(16,Math.min(144,from+travel*(attack?1:active?-1:1)))
         const end=Math.max(8,Math.min(92,top+((slot+play+branch)%5-2)*7))
-        const route='M'+from+' '+top+' L'+(from+to)/2+' '+top+' L'+to+' '+end
+        const midX=(from+to)/2
+        const route='M'+from+' '+top+' L'+midX+' '+top+' L'+to+' '+end
+        const [px,py]=sampleRoute(from,top,to,end,runFrac)
+        const trail=runFrac<=0?'':runFrac<=0.5
+          ?'M'+from+' '+top+' L'+px.toFixed(1)+' '+top
+          :'M'+from+' '+top+' L'+midX+' '+top+' L'+px.toFixed(1)+' '+py.toFixed(1)
         return <g key={index}>
-          {(active||(attack&&slot<2))&&<path d={route} fill="none" stroke={active?'#ffc059':'#7fcac3'} strokeWidth={active?'1.15':'.85'} strokeDasharray={active?'2.2 1':'1.8 1.2'} markerEnd={active?'url(#pb-arrow-gold)':'url(#pb-arrow-teal)'} opacity={active?1:.75}/>}
-          <g transform={motion?undefined:'translate('+from+' '+top+')'}>
-            {motion&&<animateMotion dur="4s" repeatCount="indefinite" path={route} keyPoints="0;0;1;1" keyTimes="0;.2;.8;1" calcMode="linear"/>}
+          {(active||(attack&&slot<2))&&<path d={route} fill="none" stroke={active?'#ffc059':'#7fcac3'} strokeWidth={active?'1.05':'.8'} strokeDasharray={active?'2.2 1':'1.8 1.2'} markerEnd={active?'url(#pb-arrow-gold)':'url(#pb-arrow-teal)'} opacity={active?.42:.55}/>}
+          {active&&trail&&<path d={trail} fill="none" stroke="#ffc059" strokeWidth="1.55" strokeLinecap="round" opacity=".95"/>}
+          <g transform={`translate(${px.toFixed(2)} ${py.toFixed(2)})`}>
+            {active&&<circle className="curve-beacon" r="4.8" fill="none" stroke="#ffc059" strokeWidth=".75"/>}
             {attack?<circle r={active?'3.1':'2.5'} fill={active?'#ffc059':'#7ce6ce'} stroke={active?'#1a1408':'none'} strokeWidth=".4"/>:<rect x={active?'-3':'-2.4'} y={active?'-3':'-2.4'} width={active?'6':'4.8'} height={active?'6':'4.8'} rx=".6" fill={active?'#ffc059':'#eee'} stroke={active?'#1a1408':'none'} strokeWidth=".4"/>}
             {active&&<>
               <circle r="4.8" fill="none" stroke="#ffc059" strokeWidth=".65" opacity=".85"/>
@@ -156,11 +209,31 @@ function Playbook({play,answer,role}:{play:number;answer:number;role:string}){
           </g>
         </g>
       })}
+      {activeBall&&<ellipse cx={activeBall.x} cy={activeBall.y} rx="1.7" ry="1.1" fill="#d9873b" stroke="#fff" strokeWidth=".35" transform={`rotate(-18 ${activeBall.x} ${activeBall.y})`}/>}
     </svg>
+    <div className="play-hud">
+      <span className="tag">{phaseLabel}</span>
+      <span className="play-clock">{(progress*4).toFixed(1)}s</span>
+      <input type="range" min={0} max={100} value={Math.round(progress*100)} aria-label={tr('Play timeline','战术时间轴')} onChange={event=>{setMotion(false);setProgress(Number(event.target.value)/100)}}/>
+      <button type="button" className="play-speed" aria-label={tr('Playback speed','播放速度')} onClick={()=>setSpeed(s=>s===1?1.5:s===1.5?0.5:1)}>{speed}×</button>
+    </div>
     <small>{tr('Circles: offense · Squares: defense · Gold: your role','圆点：进攻 · 方块：防守 · 金色：你的位置')}</small>
   </div>
 }
 function TraitRadar({traits,total,names}:{traits:readonly number[];total:number;names:string[]}){
+  const [reveal,setReveal]=useState(()=>isReducedMotion()?1:0)
+  useEffect(()=>{
+    if(isReducedMotion()){setReveal(1);return}
+    let raf=0
+    const start=performance.now()
+    const tick=(now:number)=>{
+      const raw=Math.min(1,(now-start)/520)
+      setReveal(1-Math.pow(1-raw,3))
+      if(raw<1)raf=requestAnimationFrame(tick)
+    }
+    raf=requestAnimationFrame(tick)
+    return ()=>cancelAnimationFrame(raf)
+  },[traits[0],traits[1],traits[2],traits[3],total])
   const cx=110,cy=95,r=62
   const axes=[
     {x:0,y:-1,label:names[0],lx:cx,ly:cy-r-14,anchor:'middle'},
@@ -168,7 +241,7 @@ function TraitRadar({traits,total,names}:{traits:readonly number[];total:number;
     {x:0,y:1,label:names[2],lx:cx,ly:cy+r+20,anchor:'middle'},
     {x:-1,y:0,label:names[3],lx:cx-r-10,ly:cy+3,anchor:'end'}
   ] as const
-  const scale=(value:number)=>Math.max(0.08,Math.min(1,(value/total)*2))
+  const scale=(value:number)=>Math.max(0.08,Math.min(1,(value/total)*2))*reveal
   const poly=axes.map((a,i)=>{
     const k=scale(traits[i])
     return (cx+a.x*r*k).toFixed(1)+','+(cy+a.y*r*k).toFixed(1)
@@ -204,6 +277,7 @@ export function FootballDNA(){
   const [era,setEra]=useState(1991)
   const [navOpen,setNavOpen]=useState(false)
   const [focus,setFocus]=useState(false)
+  const [hoverChoice,setHoverChoice]=useState<number|null>(null)
   const lang=cn?1:0
   useEffect(()=>{localStorage.setItem(cacheKey,JSON.stringify(answers))},[answers])
   const score=roles.map(role=>families.reduce((total,group,slot)=>total+Number(group[answers['d'+slot]?.[0]]?.split(' ').includes(role)||false),0))
@@ -336,10 +410,10 @@ export function FootballDNA(){
         {slots.map(slot=><button type="button" key={slot} className={'quiz-nav-btn'+(done(slot)?' is-done':'')+(slot===index?' is-now':'')} onClick={()=>setIndex(slot)}>{slot+1}</button>)}
       </div>}
       <div className={stage?'':'two'}>
-        {!stage&&<Playbook play={play} answer={selection[0]??-1} role={role}/>}
+        {!stage&&<Playbook play={play} answer={hoverChoice??selection[0]??-1} role={role}/>}
         <div className="stack">{!stage&&<strong className="gold">{context[lang]}</strong>}<h2>{question[lang]}</h2>
           {ranked(index)&&<p>{tr('Rank all four in order. Click again to remove.','按顺序选择四项，再次点击可取消。')}</p>}
-          {[0,1,2,3].map(slot=><button className={'answer '+(selection.includes(slot)?'chosen':'')} key={slot} onClick={()=>choose(slot)}><b>{ranked(index)&&selection.includes(slot)?selection.indexOf(slot)+1:'ABCD'[slot]}</b>{question[2+2*slot+lang]}</button>)}
+          {[0,1,2,3].map(slot=><button className={'answer '+(selection.includes(slot)?'chosen':'')} key={slot} onMouseEnter={()=>setHoverChoice(slot)} onMouseLeave={()=>setHoverChoice(null)} onFocus={()=>setHoverChoice(slot)} onBlur={()=>setHoverChoice(null)} onClick={()=>choose(slot)}><b>{ranked(index)&&selection.includes(slot)?selection.indexOf(slot)+1:'ABCD'[slot]}</b>{question[2+2*slot+lang]}</button>)}
         </div>
       </div>
       <div className="quiz-keys">
