@@ -25,14 +25,14 @@ The cover shows the photo-equipped receiver closest to the lower median by recei
 
 ## Features
 
-- **Player Explorer** · Search with Ctrl+K or ⌘+K. Filter by season, team and role. Compare recorded stats with 1-, 3-, 5- and 10-season forecasts, or export a scouting card. Filter by player hierarchy or rookie ladder.
-- **Football DNA** · Choose 30, 50 or 100 questions. Start with position discovery or override your role, read animated 11-on-11 diagrams and compare with historical players.
-- **Draft and depth** · Separate pre-draft evidence from revealed outcomes. Check testing percentiles, positional value, team usage and roster opportunity.
-- **Model Lab** · Check baseline errors, component weights, interval coverage and chronological replays. Sparse positions get workload estimates rather than unsupported production grades.
-- **Settings** · Use the gear to switch between eleven themes, including four light palettes and High Contrast, or turn player portraits off. Choices are saved in this browser. Missing photos fall back to team graphics.
-- **[AI workspace](#use-your-own-ai)** · Ask for a second forecast, player style analysis or a breakdown of your Football DNA answers.
+- **Player Explorer** · Search with Ctrl+K or ⌘+K (keyboard navigation included). Filter by season, team and role with removable filter chips. Compare recorded stats with interactive hover **Recent / Full career** 1-, 3-, 5- and 10-season fan charts, What-If baseline overlays, or export a scouting card. Filter by player hierarchy or rookie ladder.
+- **Compare arena** · Compare up to three players with quick presets, an interactive forecast trajectory chart and category leaders.
+- **Football DNA** · Choose 30, 50 or 100 questions. Start with position discovery or override your role, play/pause animated 11-on-11 turf diagrams, use `A`–`D` / `1`–`4` and arrow shortcuts, jump via the collapsible question navigator or toggle focus mode, and inspect your 4-axis trait radar against historical players.
+- **Draft, depth and Model Lab** · Separate pre-draft evidence from revealed outcomes with sortable KPI summaries, testing percentile bars, unit tabs, stacked ensemble weight bars and vs-baseline delta pills. Sparse positions get workload estimates rather than unsupported production grades.
+- **Settings** · Use the gear to switch between eleven themes (including four light palettes and High Contrast), choose **Comfortable / Compact** density, toggle **US (ft/in, lb) / Metric (cm, kg)** units, or turn player portraits off. Choices are saved in this browser. Missing photos fall back to team graphics.
+- **[AI workspace](#use-your-own-ai)** · Two-step workflow with a compact context strip to ask for a second forecast, player style analysis or a breakdown of your Football DNA answers.
 
-使用顶部语言按钮切换中英文。生涯预测分为 1、3、5、10 个赛季。预测区间并非保证，历史资料不足时只显示有数据支持的指标。球员 DNA 提供 30、50 和 100 题三种模式。
+使用顶部语言按钮切换中英文。生涯预测支持交互悬停与「近期 / 全生涯」切换，情景模拟可叠加基准线对照，对比竞技场提供轨迹折线图与快捷预设。设置中支持切换 11 个主题、紧凑/舒适密度、英制/公制单位与球员照片开关。橄榄球 DNA 支持 `A`–`D` / `1`–`4` 与方向键快捷键、题号跳转、专注模式和四维雷达图。预测区间并非保证，历史资料不足时只显示有数据支持的指标。
 
 ## Player hierarchy · 球员等级
 

@@ -27,6 +27,8 @@ const themes=[
 ]
 const savedTheme=localStorage.getItem('atlas-theme')
 document.documentElement.dataset.theme=themes.find(([key])=>key===savedTheme)?.[0]||'war'
+const savedDensity=localStorage.getItem('atlas-density')==='compact'?'compact':'comfortable'
+document.documentElement.dataset.density=savedDensity
 
 function App({data,local}:{data:Atlas;local:boolean}){
   const [cn,setCN]=useState(localStorage.getItem('atlas-language')==='zh')
@@ -35,9 +37,13 @@ function App({data,local}:{data:Atlas;local:boolean}){
   const [menu,setMenu]=useState(false)
   const [dialog,setDialog]=useState<'search'|'help'|'settings'|null>(null)
   const [theme,setTheme]=useState(document.documentElement.dataset.theme!)
+  const [density,setDensity]=useState<'comfortable'|'compact'>(savedDensity)
+  const [units,setUnits]=useState<'us'|'metric'>(localStorage.getItem('atlas-units')==='metric'?'metric':'us')
   const [photos,setPhotos]=useState(localStorage.getItem('atlas-photos')!=='off')
   const box=useRef<HTMLDialogElement>(null)
+  const resultsRef=useRef<HTMLDivElement>(null)
   const [query,setQuery]=useState('')
+  const [activeIdx,setActiveIdx]=useState(0)
   const [capture,setCapture]=useState<{id:number;evidence:Evidence}>()
   const find=useMemo(()=>new Map(data.players.map(row=>[row.id,row])),[data])
   const leaders=useMemo(()=>[...data.players].sort((left,right)=>right.last-left.last || tierAt(right).level-tierAt(left).level || (tierAt(right).percentile??-1)-(tierAt(left).percentile??-1) || (right.value??-1)/(data.roles[right.pos][1])-(left.value??-1)/data.roles[left.pos][1] || left.name.localeCompare(right.name)),[data])
@@ -63,13 +69,20 @@ function App({data,local}:{data:Atlas;local:boolean}){
     go('compare')
   }
   function review(evidence:Evidence){setCapture(previous=>({id:(previous?.id||0)+1,evidence}));go('agent')}
-  function search(){setQuery('');setDialog('search')}
+  function search(){setQuery('');setActiveIdx(0);setDialog('search')}
   useEffect(()=>{
     document.documentElement.dataset.theme=theme
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content',getComputedStyle(document.documentElement).getPropertyValue('--bg').trim())
     localStorage.setItem('atlas-theme',theme)
     localStorage.setItem('atlas-photos',photos?'on':'off')
   },[theme,photos])
+  useEffect(()=>{
+    document.documentElement.dataset.density=density
+    localStorage.setItem('atlas-density',density)
+  },[density])
+  useEffect(()=>{
+    localStorage.setItem('atlas-units',units)
+  },[units])
   useEffect(()=>{
     document.documentElement.lang=cn?'zh-CN':'en'
     localStorage.setItem('atlas-language',cn?'zh':'en')
@@ -83,9 +96,28 @@ function App({data,local}:{data:Atlas;local:boolean}){
     return ()=>window.removeEventListener('keydown',shortcut)
   },[])
   useEffect(()=>{if(dialog){box.current?.showModal();if(dialog==='search')box.current?.querySelector('input')?.focus()}else box.current?.close()},[dialog])
-  const matches=dialog==='search'?leaders.filter(row=>(row.name+' '+row.team+' '+row.pos).toLowerCase().includes(query.toLowerCase().trim())).slice(0,30):[]
+  const trimmed=query.toLowerCase().trim()
+  const filtered=dialog==='search'?leaders.filter(row=>(row.name+' '+row.team+' '+row.pos).toLowerCase().includes(trimmed)):[]
+  const matches=filtered.slice(0,30)
+  useEffect(()=>{
+    if(dialog!=='search')return
+    const btn=resultsRef.current?.querySelector<HTMLButtonElement>(`[data-idx="${activeIdx}"]`)
+    btn?.scrollIntoView({block:'nearest'})
+  },[activeIdx,dialog])
+  function handleSearchKey(event:React.KeyboardEvent<HTMLInputElement>){
+    if(event.key==='ArrowDown'){
+      event.preventDefault()
+      if(matches.length)setActiveIdx(i=>(i+1)%matches.length)
+    }else if(event.key==='ArrowUp'){
+      event.preventDefault()
+      if(matches.length)setActiveIdx(i=>(i-1+matches.length)%matches.length)
+    }else if(event.key==='Enter'&&matches.length){
+      event.preventDefault()
+      open((matches[activeIdx]||matches[0]).id)
+    }
+  }
   const section=sections.find(entry=>entry[0]===view)!
-  return <Context.Provider value={{data,local,photos,cn,tr,find,current,open,go,review,compare}}>
+  return <Context.Provider value={{data,local,photos,cn,units,tr,find,current,open,go,review,compare}}>
     {menu&&<button className="scrim" aria-label="Close" onClick={()=>setMenu(false)}/>}
     <aside className={menu?'rail shown':'rail'}>
       <button className="brand" onClick={()=>go('player')}><img src={new URL('../mark.svg',import.meta.url).href} alt=""/><span>Gridiron<b>Atlas</b></span></button>
@@ -122,14 +154,50 @@ function App({data,local}:{data:Atlas;local:boolean}){
         {dialog==='settings'?<>
           <h3>{tr('Theme','主题')}</h3>
           <div className="palette">{themes.map(([key,en,zh])=><button key={key} aria-pressed={theme===key} onClick={()=>setTheme(key)}>
-            <span className="swatch" data-theme={key} aria-hidden="true"><i/><i/></span>{tr(en,zh)}{theme===key&&<Check/>}
+            <span className="swatch" data-theme={key} aria-hidden="true"><i/><i/><i/></span>{tr(en,zh)}{theme===key&&<Check/>}
           </button>)}</div>
+          <div className="two" style={{gap:12}}>
+            <div className="stack" style={{gap:8}}>
+              <h3>{tr('Density','显示密度')}</h3>
+              <div className="segments" role="group" aria-label={tr('Density','显示密度')}>
+                <button type="button" className={density==='comfortable'?'selected':''} aria-pressed={density==='comfortable'} onClick={()=>setDensity('comfortable')}>{tr('Comfortable','舒适')}</button>
+                <button type="button" className={density==='compact'?'selected':''} aria-pressed={density==='compact'} onClick={()=>setDensity('compact')}>{tr('Compact','紧凑')}</button>
+              </div>
+            </div>
+            <div className="stack" style={{gap:8}}>
+              <h3>{tr('Measurement units','计量单位')}</h3>
+              <div className="segments" role="group" aria-label={tr('Measurement units','计量单位')}>
+                <button type="button" className={units==='us'?'selected':''} aria-pressed={units==='us'} onClick={()=>setUnits('us')}>{tr('US (ft/in, lb)','英制 (ft/in, lb)')}</button>
+                <button type="button" className={units==='metric'?'selected':''} aria-pressed={units==='metric'} onClick={()=>setUnits('metric')}>{tr('Metric (cm, kg)','公制 (cm, kg)')}</button>
+              </div>
+            </div>
+          </div>
           <label className="inline"><input type="checkbox" checked={photos} onChange={event=>setPhotos(event.target.checked)}/>{tr('Show player photos','显示球员照片')}</label>
           <p>{tr('Photos load from the NFL image service. Turn them off to use team graphics instead.','照片由 NFL 图片服务提供，关闭后显示球队图标。')}</p>
         </>:dialog==='search'?<>
-          <input placeholder={tr('Name, team or position','球员、球队或位置')} value={query} onChange={event=>setQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&matches.length)open(matches[0].id)}}/>
-          <div className="results">{matches.map((row:Row)=><button key={row.id} onClick={()=>open(row.id)}><Emblem row={row}/><span className="search-player">{row.name}<small>{row.pos} · {row.last}</small><TierBadge tier={tierAt(row)} compact/></span>{row.id===id&&<Check/>}</button>)}
+          <div className="field">
+            <Search/>
+            <input placeholder={tr('Name, team or position','球员、球队或位置')} value={query} onChange={event=>{setQuery(event.target.value);setActiveIdx(0)}} onKeyDown={handleSearchKey}/>
+            {query&&<button type="button" className="field-clear" aria-label={tr('Clear search','清除搜索')} onClick={()=>{setQuery('');setActiveIdx(0)}}><X/></button>}
+          </div>
+          <div className="line" style={{fontSize:12,color:'var(--muted)'}}>
+            <span>{fmt(filtered.length)} {tr('matches','个匹配结果')}{filtered.length>matches.length?` (${tr('showing top','显示前')} ${matches.length})`:''}</span>
+          </div>
+          <div className="results" ref={resultsRef}>{matches.map((row:Row,index)=>{
+            const statPreview=row.value!=null?fmt(row.value):row.years.length?row.years.length+' '+tr('yrs','季'):''
+            return <button key={row.id} data-idx={index} className={index===activeIdx?'search-active':''} onMouseEnter={()=>setActiveIdx(index)} onClick={()=>open(row.id)}>
+              <Emblem row={row}/>
+              <span className="search-player">{row.name}<small>{row.pos} · {row.team} · {row.last}</small><TierBadge tier={tierAt(row)} compact/></span>
+              {statPreview&&<span className="search-stat">{statPreview}</span>}
+              {row.id===id&&<Check/>}
+            </button>
+          })}
           {!matches.length&&<p>{tr('No matching players','未找到球员')}</p>}</div>
+          <div className="search-footer">
+            <span><kbd>↑</kbd><kbd>↓</kbd> {tr('Navigate','切换')}</span>
+            <span><kbd>Enter</kbd> {tr('Open','打开')}</span>
+            <span><kbd>Esc</kbd> {tr('Close','关闭')}</span>
+          </div>
         </>:<>
           <p>{fmt(data.players.length)} {tr('player records','球员记录')} · 1991–{data.end} · {tr('regular seasons','常规赛')}</p>
           <p>{tr('Derived from nflverse season and weekly rosters, player records, Lee Sharpe’s schedules, nflfastR statistics, depth charts and Pro Football Reference draft, Combine and snap records via nflverse. Normalized, aggregated and modeled by GridironAtlas.','数据来源：nflverse 赛季和每周阵容、球员资料、Lee Sharpe 赛程、nflfastR 数据、球队深度表和经由 nflverse 提供的 Pro Football Reference 选秀、体测与上场档数。GridironAtlas 整理、汇总并建模。')}</p>

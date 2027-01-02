@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
-import {ArrowLeft, ArrowRight, Download, Pause, Play, RotateCcw} from 'lucide-react'
-import {card, Emblem, TierBadge, tierAt, fmt, pct, ReviewButton, useAtlas} from './data'
+import {ArrowLeft, ArrowRight, ChevronDown, ChevronUp, Download, Maximize2, Minimize2, Pause, Play, RotateCcw} from 'lucide-react'
+import {card, Emblem, InfoTip, TierBadge, tierAt, fmt, pct, ReviewButton, useAtlas} from './data'
 
 const roles = ['QB','RB','FB','WR','TE','OT','G','C','EDGE','DT','LB','CB','S','K','P','LS','KR','PR']
 const discovery = [
@@ -74,19 +74,66 @@ const offensive=[[13,23],[15,73],[23,36],[24,43],[24,50],[24,57],[23,64],[20,81]
 const defensive=[[74,14],[58,85],[42,38],[40,46],[40,54],[42,62],[51,28],[51,50],[51,72],[68,42],[68,62]]
 function Playbook({play,answer,role}:{play:number;answer:number;role:string}){
   const {tr}=useAtlas()
-  const [motion,setMotion]=useState(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [motion,setMotion]=useState(()=>typeof matchMedia==='undefined'||!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [replay,setReplay]=useState(0)
   const reverse=play%2===1
   const focus=roles.indexOf(role)
   const defense=focus>=8&&focus<=12
   const special=focus>=13
   const highlight=[8,9,10,0,7,2,3,4,2,4,7,1,9,9,9,4,0,0][focus]??8
   const branch=answer<0?play%4:answer
+  const yardLabels=['10','20','30','40','50','40','30','20','10']
   return <div className="play">
-    <div className="line"><small>{tr('Play','战术')} {String(play+1).padStart(2,'0')} · {role}</small><button className="icon" aria-label={tr('Play / pause','播放 / 暂停')} onClick={()=>setMotion(!motion)}>{motion?<Pause/>:<Play/>}</button></div>
-    <svg key={play+'-'+branch+'-'+motion} role="img" aria-label={tr('11 offense and 11 defense. Gold marks your assignment.','进攻防守各十一人，金色代表你的任务。')} viewBox="0 0 160 100">
+    <div className="line">
+      <small>{tr('Play','战术')} {String(play+1).padStart(2,'0')} · {role}</small>
+      <div className="actions">
+        <button type="button" className="icon" aria-label={tr('Replay','重播')} onClick={()=>{setMotion(true);setReplay(n=>n+1)}}><RotateCcw/></button>
+        <button type="button" className="icon" aria-label={tr('Play / pause','播放 / 暂停')} onClick={()=>setMotion(m=>!m)}>{motion?<Pause/>:<Play/>}</button>
+      </div>
+    </div>
+    <svg key={play+'-'+branch+'-'+motion+'-'+replay} role="img" aria-label={tr('11 offense and 11 defense. Gold marks your assignment.','进攻防守各十一人，金色代表你的任务。')} viewBox="0 0 160 100">
+      <defs>
+        <marker id="pb-arrow-gold" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="4.5" markerHeight="4.5" orient="auto">
+          <path d="M0 1 L7 4 L0 7 Z" fill="#ffc059"/>
+        </marker>
+        <marker id="pb-arrow-teal" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="4" markerHeight="4" orient="auto">
+          <path d="M0 1 L7 4 L0 7 Z" fill="#7fcac3"/>
+        </marker>
+        <filter id="pb-glow" x="-50%" y="-10%" width="200%" height="120%">
+          <feGaussianBlur stdDeviation="1.1" result="blur"/>
+          <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
       <rect width="160" height="100" fill="#0b3939" rx="4"/>
-      {Array.from({length:15},(_,index)=><g key={index}><path d={'M'+(index*10+10)+' 2v96'} stroke="#30605d" strokeWidth=".35"/><path d={'M'+(index*10+10)+' 31v3m0 32v3'} stroke="#7ca399"/></g>)}
-      <path d="M59 0V100" stroke="#7ccbe7" strokeWidth=".7"/>
+      {/* Shaded endzones */}
+      <rect x="0" y="0" width="14" height="100" fill="#06282a" rx="4"/>
+      <rect x="146" y="0" width="14" height="100" fill="#06282a" rx="4"/>
+      <rect x="10" y="0" width="4" height="100" fill="#06282a"/>
+      <rect x="146" y="0" width="4" height="100" fill="#06282a"/>
+      {/* Mowed turf stripes */}
+      {Array.from({length:11},(_,i)=><rect key={'s'+i} x={14+i*12} y="0" width="12" height="100" fill={i%2===0?'rgba(255,255,255,0.035)':'rgba(0,0,0,0.035)'}/>)}
+      {/* Endzone border & subtle text */}
+      <line x1="14" y1="0" x2="14" y2="100" stroke="#7ca399" strokeWidth=".6" opacity=".65"/>
+      <line x1="146" y1="0" x2="146" y2="100" stroke="#7ca399" strokeWidth=".6" opacity=".65"/>
+      <text x="7" y="50" textAnchor="middle" fill="#7ca399" fontSize="5" fontWeight="700" opacity=".45" transform="rotate(-90 7 50)">END ZONE</text>
+      <text x="153" y="50" textAnchor="middle" fill="#7ca399" fontSize="5" fontWeight="700" opacity=".45" transform="rotate(90 153 50)">END ZONE</text>
+      {/* Yard lines & hash marks */}
+      {Array.from({length:10},(_,index)=>{
+        const x=26+index*12
+        return <g key={index}>
+          <path d={'M'+x+' 2v96'} stroke="#30605d" strokeWidth=".4" opacity=".8"/>
+          <path d={'M'+x+' 31v3m0 32v3'} stroke="#7ca399" strokeWidth=".45" opacity=".7"/>
+          {index<9&&<>
+            <text x={x} y="14" textAnchor="middle" fill="#9bc2b8" fontSize="4.2" opacity=".42" fontWeight="600">{yardLabels[index]}</text>
+            <text x={x} y="90" textAnchor="middle" fill="#9bc2b8" fontSize="4.2" opacity=".42" fontWeight="600">{yardLabels[index]}</text>
+          </>}
+        </g>
+      })}
+      {/* Field sidelines */}
+      <rect x="1" y="1" width="158" height="98" fill="none" stroke="#7ca399" strokeWidth=".45" opacity=".35" rx="3.5"/>
+      {/* Glowing line of scrimmage */}
+      <path d="M59 0V100" stroke="#7ccbe7" strokeWidth="1.4" opacity=".35" filter="url(#pb-glow)"/>
+      <path d="M59 0V100" stroke="#a6e2f7" strokeWidth=".65" opacity=".95"/>
       {[...offensive,...defensive].map(([across,down],index)=>{
         const attack=index<11
         const slot=index%11
@@ -94,21 +141,53 @@ function Playbook({play,answer,role}:{play:number;answer:number;role:string}){
         const from=28+across+(play%3)*1.5+(special&&slot===9?-18:0)
         const top=reverse?100-down:down
         const travel=active?([24,9,42,13][branch]):attack?(slot<2?31+play%7:9+slot):-(8+(slot*play)%12)
-        const to=Math.max(6,Math.min(154,from+travel*(attack?1:active?-1:1)))
-        const end=Math.max(7,Math.min(93,top+((slot+play+branch)%5-2)*7))
+        const to=Math.max(16,Math.min(144,from+travel*(attack?1:active?-1:1)))
+        const end=Math.max(8,Math.min(92,top+((slot+play+branch)%5-2)*7))
         const route='M'+from+' '+top+' L'+(from+to)/2+' '+top+' L'+to+' '+end
         return <g key={index}>
-          {(active||(attack&&slot<2))&&<path d={route} fill="none" stroke={active?'#ffc059':'#7fcac3'} strokeWidth="1" strokeDasharray="2 1"/>}
+          {(active||(attack&&slot<2))&&<path d={route} fill="none" stroke={active?'#ffc059':'#7fcac3'} strokeWidth={active?'1.15':'.85'} strokeDasharray={active?'2.2 1':'1.8 1.2'} markerEnd={active?'url(#pb-arrow-gold)':'url(#pb-arrow-teal)'} opacity={active?1:.75}/>}
           <g transform={motion?undefined:'translate('+from+' '+top+')'}>
             {motion&&<animateMotion dur="4s" repeatCount="indefinite" path={route} keyPoints="0;0;1;1" keyTimes="0;.2;.8;1" calcMode="linear"/>}
-            {attack?<circle r="2.65" fill={active?'#ffc059':'#7ce6ce'}/>:<rect x="-2.5" y="-2.5" width="5" height="5" rx=".5" fill={active?'#ffc059':'#eee'}/>}
-            {active&&<circle r="4.1" fill="none" stroke="#ffc059" strokeWidth=".55"/>}
+            {attack?<circle r={active?'3.1':'2.5'} fill={active?'#ffc059':'#7ce6ce'} stroke={active?'#1a1408':'none'} strokeWidth=".4"/>:<rect x={active?'-3':'-2.4'} y={active?'-3':'-2.4'} width={active?'6':'4.8'} height={active?'6':'4.8'} rx=".6" fill={active?'#ffc059':'#eee'} stroke={active?'#1a1408':'none'} strokeWidth=".4"/>}
+            {active&&<>
+              <circle r="4.8" fill="none" stroke="#ffc059" strokeWidth=".65" opacity=".85"/>
+              <text y="-6.2" textAnchor="middle" fill="#ffc059" fontSize="3.8" fontWeight="800" stroke="#082425" strokeWidth="1.2" paintOrder="stroke">{role}</text>
+            </>}
           </g>
         </g>
       })}
     </svg>
     <small>{tr('Circles: offense · Squares: defense · Gold: your role','圆点：进攻 · 方块：防守 · 金色：你的位置')}</small>
   </div>
+}
+function TraitRadar({traits,total,names}:{traits:readonly number[];total:number;names:string[]}){
+  const cx=110,cy=95,r=62
+  const axes=[
+    {x:0,y:-1,label:names[0],lx:cx,ly:cy-r-14,anchor:'middle'},
+    {x:1,y:0,label:names[1],lx:cx+r+10,ly:cy+3,anchor:'start'},
+    {x:0,y:1,label:names[2],lx:cx,ly:cy+r+20,anchor:'middle'},
+    {x:-1,y:0,label:names[3],lx:cx-r-10,ly:cy+3,anchor:'end'}
+  ] as const
+  const scale=(value:number)=>Math.max(0.08,Math.min(1,(value/total)*2))
+  const poly=axes.map((a,i)=>{
+    const k=scale(traits[i])
+    return (cx+a.x*r*k).toFixed(1)+','+(cy+a.y*r*k).toFixed(1)
+  }).join(' ')
+  return <svg className="dna-radar" role="img" viewBox="0 0 220 190" aria-label={names.map((n,i)=>n+' '+pct(traits[i]/total)).join(', ')}>
+    {[0.25,0.5,0.75,1].map(ring=><polygon key={ring} points={axes.map(a=>(cx+a.x*r*ring).toFixed(1)+','+(cy+a.y*r*ring).toFixed(1)).join(' ')} fill="none" stroke="var(--line, #3b4b54)" strokeWidth={ring===1?'1.1':'.65'} opacity={ring===1?.8:.45}/>)}
+    {axes.map((a,i)=><line key={i} x1={cx} y1={cy} x2={cx+a.x*r} y2={cy+a.y*r} stroke="var(--line, #3b4b54)" strokeWidth=".7" opacity=".55"/>)}
+    <polygon points={poly} fill="var(--accent, #ffc059)" fillOpacity=".24" stroke="var(--accent, #ffc059)" strokeWidth="2"/>
+    {axes.map((a,i)=>{
+      const k=scale(traits[i])
+      const px=cx+a.x*r*k
+      const py=cy+a.y*r*k
+      return <g key={i}>
+        <circle cx={px} cy={py} r="3.6" fill="var(--accent, #ffc059)"/>
+        <text x={a.lx} y={a.ly} textAnchor={a.anchor} fill="currentColor" fontSize="9.5" fontWeight="600">{a.label}</text>
+        <text x={a.lx} y={a.ly+10.5} textAnchor={a.anchor} fill="var(--muted, #8ea0a8)" fontSize="8.5">{pct(traits[i]/total)}</text>
+      </g>
+    })}
+  </svg>
 }
 type Responses=Record<string,number[]>
 const cacheKey='atlas-dna-1'
@@ -123,6 +202,8 @@ export function FootballDNA(){
   const [override,setOverride]=useState('')
   const [auto,setAuto]=useState(false)
   const [era,setEra]=useState(1991)
+  const [navOpen,setNavOpen]=useState(false)
+  const [focus,setFocus]=useState(false)
   const lang=cn?1:0
   useEffect(()=>{localStorage.setItem(cacheKey,JSON.stringify(answers))},[answers])
   const score=roles.map(role=>families.reduce((total,group,slot)=>total+Number(group[answers['d'+slot]?.[0]]?.split(' ').includes(role)||false),0))
@@ -163,6 +244,29 @@ export function FootballDNA(){
   })()
   const traitNames=[tr('Communication','沟通'),tr('Discipline','纪律'),tr('Aggression','进取'),tr('Awareness','观察')]
   const finished=completed===length&&index===length
+  useEffect(()=>{
+    if(finished)return
+    function onKey(event:KeyboardEvent){
+      if(event.ctrlKey||event.metaKey||event.altKey)return
+      const target=event.target as HTMLElement|null
+      if(target&&(target.tagName==='INPUT'||target.tagName==='SELECT'||target.tagName==='TEXTAREA'||target.isContentEditable))return
+      const key=event.key.toLowerCase()
+      const pick='abcd'.indexOf(key)
+      const num='1234'.indexOf(key)
+      if(pick>=0||num>=0){
+        event.preventDefault()
+        choose(pick>=0?pick:num)
+      }else if(event.key==='ArrowLeft'&&index>0){
+        event.preventDefault()
+        setIndex(index-1)
+      }else if(event.key==='ArrowRight'&&done(index)){
+        event.preventDefault()
+        next()
+      }
+    }
+    window.addEventListener('keydown',onKey)
+    return ()=>window.removeEventListener('keydown',onKey)
+  },[finished,index,active,answers,auto,length,role])
   const pool=finished?data.players.filter(row=>(role==='KR'?row.kick>0:role==='PR'?row.punt>0:row.pos===role)&&row.last>=era&&row.years.length>=2):[]
   const matches=pool.map(row=>{
     const intensity=Math.min(1,(row.peak||0)/data.roles[row.pos][1])
@@ -172,22 +276,42 @@ export function FootballDNA(){
     const distance=Math.abs(longevity-(traits[0]+traits[3])/total)+Math.abs(participation-(traits[1]+traits[3])/total)+(row.peak==null?0:Math.abs(production-2*traits[2]/total))
     return {row,distance}
   }).sort((first,second)=>first.distance-second.distance).slice(0,5)
-  return <article className="page">
-    <div className="line"><h1>{tr('Football DNA','橄榄球 DNA')}</h1><button className="icon" aria-label={tr('Reset','重置')} onClick={reset}><RotateCcw/></button></div>
-    <section className="panel stack">
+  return <article className={'page'+(focus&&!finished?' dna-focus':'')}>
+    <div className="line">
+      <h1 className="inline">{tr('Football DNA','橄榄球 DNA')} <InfoTip term="dna"/></h1>
+      <div className="actions">
+        {!finished&&<button type="button" className="icon" aria-pressed={focus} aria-label={tr('Focus mode','专注模式')} onClick={()=>setFocus(f=>!f)}>{focus?<Minimize2/>:<Maximize2/>}</button>}
+        <button className="icon" aria-label={tr('Reset','重置')} onClick={reset}><RotateCcw/></button>
+      </div>
+    </div>
+    {(!focus||finished)&&<section className="panel stack">
       <div className="line"><div className="segments">{[30,50,100].map((size,slot)=><button className={length===size?'selected':''} key={size} onClick={()=>{setLength(size);setIndex(0)}}>{[tr('Express','快速'),tr('Balanced','标准'),tr('Full','完整')][slot]} {size}</button>)}</div>
       <select aria-label="Role" value={override} onChange={event=>{setOverride(event.target.value);setIndex(Math.min(index,10))}}><option value="">{tr('Discover position','自动匹配')}</option>{roles.map(item=><option key={item}>{item}</option>)}</select></div>
       <div className="line"><span>{completed} / {length} · {tr('Saved on this device','已保存在本设备')}</span><label className="inline"><input type="checkbox" checked={auto} onChange={event=>setAuto(event.target.checked)}/>{tr('Auto advance','自动下一题')}</label></div>
       <progress max={length} value={completed}/>
       {completed===length&&!finished&&<button onClick={()=>setIndex(length)}>{tr('View my matches','查看我的匹配')}</button>}
-    </section>
+    </section>}
     {finished?<section className="panel stack">
       <div className="line"><h2>{role} · {traitNames[traits.indexOf(Math.max(...traits))]}</h2>
         <select aria-label="Era" value={era} onChange={event=>setEra(Number(event.target.value))}>{[1991,2000,2010,2020].map(season=><option key={season} value={season}>{season}+</option>)}</select>
       </div>
-      {traits.map((value,slot)=><label key={slot}>{traitNames[slot]} · {pct(value/total)}<progress max={total} value={value}/></label>)}
+      <div className="dna-radar-grid">
+        <TraitRadar traits={traits} total={total} names={traitNames}/>
+        <div className="stack">
+          {traits.map((value,slot)=><label key={slot}><span className="line"><span>{traitNames[slot]}</span><strong>{pct(value/total)}</strong></span><progress max={total} value={value}/></label>)}
+        </div>
+      </div>
       <p>{tr('Illustrative comparisons use participation, peak output and longevity, not measured personality or a prediction of ability.','相似球员依据出场、巅峰数据和生涯长度匹配，不代表真实性格或能力预测。')}</p>
-      {matches.map(({row})=><button key={row.id} onClick={()=>open(row.id)}><Emblem row={row}/>{row.name} · {row.first}–{row.last}<TierBadge tier={tierAt(row)} compact/></button>)}
+      <div className="peer-grid">
+        {matches.map(({row})=><button type="button" className="peer-card" key={row.id} onClick={()=>open(row.id)}>
+          <Emblem row={row}/>
+          <div>
+            <strong>{row.name}</strong>
+            <small>{row.pos} · {row.first}–{row.last}{row.peak!=null?' · '+fmt(row.peak,1):''}</small>
+          </div>
+          <TierBadge tier={tierAt(row)} compact/>
+        </button>)}
+      </div>
       <button onClick={()=>card('Football DNA',role+'   /   '+length,[...traits.map((value,slot)=>traitNames[slot]+'    '+pct(value/total)),matches[0]?.row.name||'—'])}><Download/>{tr('Export scouting card','导出球探卡')}</button>
       <ReviewButton title={tr('Analyze my Football DNA','分析我的橄榄球 DNA')} evidence={{
         task:'quiz',role,roleSource:override?'chosen':'discovered',assignment:assignments[role][lang],length,era,
@@ -201,15 +325,26 @@ export function FootballDNA(){
       }}/>
       <button onClick={()=>setIndex(0)}>{tr('Review answers','查看答案')}</button>
     </section>:<section className="panel stack">
-      <div className="line"><span className="tag">{stage?tr('Position discovery','位置发现'):role+' · '+assignments[role][lang]}</span>
-        <select aria-label="Question" value={index} onChange={event=>setIndex(Number(event.target.value))}>{slots.map(slot=><option key={slot} value={slot}>{done(slot)?'✓ ':''}{fmt(slot+1)} / {length}</option>)}</select>
+      <div className="line">
+        <span className="tag">{stage?tr('Position discovery','位置发现'):role+' · '+assignments[role][lang]}</span>
+        <div className="actions">
+          <button type="button" aria-expanded={navOpen} onClick={()=>setNavOpen(o=>!o)}>{fmt(completed)}/{length} {navOpen?<ChevronUp/>:<ChevronDown/>}</button>
+          <select aria-label="Question" value={index} onChange={event=>setIndex(Number(event.target.value))}>{slots.map(slot=><option key={slot} value={slot}>{done(slot)?'✓ ':''}{fmt(slot+1)} / {length}</option>)}</select>
+        </div>
       </div>
+      {navOpen&&<div className="quiz-nav-grid" role="navigation" aria-label={tr('Question navigator','题号导航')}>
+        {slots.map(slot=><button type="button" key={slot} className={'quiz-nav-btn'+(done(slot)?' is-done':'')+(slot===index?' is-now':'')} onClick={()=>setIndex(slot)}>{slot+1}</button>)}
+      </div>}
       <div className={stage?'':'two'}>
         {!stage&&<Playbook play={play} answer={selection[0]??-1} role={role}/>}
         <div className="stack">{!stage&&<strong className="gold">{context[lang]}</strong>}<h2>{question[lang]}</h2>
           {ranked(index)&&<p>{tr('Rank all four in order. Click again to remove.','按顺序选择四项，再次点击可取消。')}</p>}
           {[0,1,2,3].map(slot=><button className={'answer '+(selection.includes(slot)?'chosen':'')} key={slot} onClick={()=>choose(slot)}><b>{ranked(index)&&selection.includes(slot)?selection.indexOf(slot)+1:'ABCD'[slot]}</b>{question[2+2*slot+lang]}</button>)}
         </div>
+      </div>
+      <div className="quiz-keys">
+        <span><kbd>A–D</kbd> / <kbd>1–4</kbd> {tr('Select','选择')}</span>
+        <span><kbd>←</kbd> / <kbd>→</kbd> {tr('Navigate','切题')}</span>
       </div>
       <div className="line"><button disabled={!index} onClick={()=>setIndex(index-1)}><ArrowLeft/>{tr('Previous','上一题')}</button>
         <button className="primary" onClick={next} disabled={!done(index)}>{index===length-1?tr('Finish','完成'):tr('Next','下一题')}<ArrowRight/></button></div>

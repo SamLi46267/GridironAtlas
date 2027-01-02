@@ -1,4 +1,5 @@
-import {createContext, useContext, useEffect, useState} from 'react'
+import {createContext, useContext, useEffect, useRef, useState} from 'react'
+import {CircleHelp} from 'lucide-react'
 
 export type Row = {
   photo?:string|null;
@@ -24,12 +25,65 @@ export type Atlas = {
 export type Evidence = Record<string,unknown>
 export type View = 'player'|'compare'|'prospect'|'draft'|'teams'|'dna'|'lab'|'agent'
 export const Context = createContext({} as {
-  data:Atlas; local:boolean; photos:boolean; cn:boolean; tr:(en:string,zh:string)=>string; find:Map<string,Row>; current:Row;
+  data:Atlas; local:boolean; photos:boolean; cn:boolean; units:'us'|'metric'; tr:(en:string,zh:string)=>string; find:Map<string,Row>; current:Row;
   open:(id:string)=>void; go:(page:View)=>void; review:(evidence:Evidence)=>void; compare:(id:string)=>void
 })
 export const useAtlas = () => useContext(Context)
 export const fmt = (value?:number|null, decimals=0) => value == null ? '—' : value.toLocaleString('en-US',{maximumFractionDigits:decimals})
 export const pct = (value?:number|null) => value == null ? '—' : fmt(100 * value,1)+'%'
+export function fmtHeight(inches?:number|null, metric=false):string{
+  if(inches==null||inches<=0||!Number.isFinite(inches))return ''
+  if(metric)return Math.round(inches*2.54)+' cm'
+  const total=Math.round(inches)
+  return Math.floor(total/12)+"'"+(total%12)+'"'
+}
+export function fmtWeight(lbs?:number|null, metric=false):string{
+  if(lbs==null||lbs<=0||!Number.isFinite(lbs))return ''
+  if(metric)return Math.round(lbs*0.45359237)+' kg'
+  return Math.round(lbs)+' lb'
+}
+export function fmtDelta(value:number, decimals=1, suffix=''):string{
+  if(!Number.isFinite(value))return '—'
+  const rounded=Number(value.toFixed(decimals))
+  const abs=Math.abs(rounded).toLocaleString('en-US',{minimumFractionDigits:decimals,maximumFractionDigits:decimals})
+  const sign=rounded>0?'+':rounded<0?'−':''
+  return `${sign}${abs}${suffix}`
+}
+export type HelpTerm = 'tier' | 'active_weeks' | 'roster' | 'range' | 'testing' | 'opportunity' | 'brier' | 'dna'
+const helpCopy:Record<HelpTerm,[enTitle:string,zhTitle:string,enBody:string,zhBody:string]>={
+  tier:['Production tier','产量等级','Percentile tier compared against peers at the same position and season (70% total output + 30% rate where applicable). Not an official award or lineup label.','同赛季同位置百分位评级（适用时按总量 70% + 效率 30% 计算）。非官方荣誉或首发认定。'],
+  active_weeks:['Active game weeks','比赛周激活次数','Number of regular-season weeks a player appeared on the active game-day roster. Used as a consistent availability signal across positions.','常规赛进入比赛日激活名单的周数，用作跨位置的稳定出勤指标。'],
+  roster:['Roster retention','留队概率','Estimated probability that a player remains on an NFL roster in a future season, including reserve and practice/development roles.','预测球员未来赛季继续留在 NFL 阵容中的概率，包含储备及训练阵容。'],
+  range:['P10–P90 forecast band','P10–P90 预测区间','Shaded fan represents the 10th to 90th percentile outcome range around the median projection. Wider bands indicate greater career uncertainty.','阴影区间代表中位预测周围的第 10 至第 90 百分位结果范围，区间越宽表示不确定性越高。'],
+  testing:['Testing percentile','体测百分位','Combine athletic testing score (40-yd dash, vertical jump, etc.) ranked against historical peers at the same position.','联合试训体测表现（40 码冲刺、纵跳等）在同位置历史样本中的百分位排名。'],
+  opportunity:['Opportunity share','机会占比','Player’s share of team snaps, targets, or carries within their unit on the depth chart, reflecting current workload role.','球员在球队对应位置单元中的上场档数、接球目标或冲球占比，反映当前角色负荷。'],
+  brier:['Brier score & calibration','Brier 分数与校准度','Measures probabilistic forecast accuracy (lower is better; 0 is perfect). Interval coverage tracks how often actual outcomes fall inside the P10–P90 band.','衡量概率预测准确度（越低越好，0 为完美）。区间覆盖率表示实际结果落入 P10–P90 区间的比例。'],
+  dna:['Football DNA match','橄榄球 DNA 匹配','Interactive style quiz mapping your preferences to historical and active player archetypes using normalized trait vectors.','通过交互式风格问答将你的偏好映射到标准化特征向量，匹配现役与历史球员模板。']
+}
+export function InfoTip({term}:{term:HelpTerm}){
+  const {tr}=useAtlas()
+  const [open,setOpen]=useState(false)
+  const wrap=useRef<HTMLSpanElement>(null)
+  const [enTitle,zhTitle,enBody,zhBody]=helpCopy[term]
+  useEffect(()=>{
+    if(!open)return
+    const onKey=(event:KeyboardEvent)=>{if(event.key==='Escape')setOpen(false)}
+    const onDown=(event:PointerEvent)=>{if(wrap.current&&!wrap.current.contains(event.target as Node))setOpen(false)}
+    window.addEventListener('keydown',onKey)
+    window.addEventListener('pointerdown',onDown)
+    return ()=>{window.removeEventListener('keydown',onKey);window.removeEventListener('pointerdown',onDown)}
+  },[open])
+  const title=tr(enTitle,zhTitle)
+  return <span className="infotip" ref={wrap}>
+    <button type="button" className="infotip-btn" aria-expanded={open} aria-label={tr('Help: '+enTitle,'说明：'+zhTitle)} title={title} onClick={event=>{event.stopPropagation();setOpen(v=>!v)}}>
+      <CircleHelp/>
+    </button>
+    {open&&<span className="infotip-pop" role="tooltip">
+      <strong>{title}</strong>
+      <span>{tr(enBody,zhBody)}</span>
+    </span>}
+  </span>
+}
 export const teams:Record<string,string> = {
   ARI:'Arizona Cardinals', ATL:'Atlanta Falcons', BAL:'Baltimore Ravens', BUF:'Buffalo Bills', CAR:'Carolina Panthers',
   CHI:'Chicago Bears', CIN:'Cincinnati Bengals', CLE:'Cleveland Browns', DAL:'Dallas Cowboys', DEN:'Denver Broncos',
@@ -118,7 +172,15 @@ export function useFile<Result>(path:string):{value?:Result,error?:boolean}{
 }
 export function Waiting({error}:{error?:boolean}){
   const {tr}=useAtlas()
-  return <p className="empty" role="status">{error?tr('Unable to read this snapshot. Reload to retry.','无法读取数据，请刷新。'):tr('Loading…','加载中…')}</p>
+  if(error)return <p className="empty" role="status">{tr('Unable to read this snapshot. Reload to retry.','无法读取数据，请刷新。')}</p>
+  return <div className="skeleton-wrap" role="status" aria-label={tr('Loading…','加载中…')}>
+    <div className="skeleton-card" style={{height:170}}/>
+    <div className="skeleton-card" style={{height:76}}/>
+    <div className="skeleton-line" style={{width:'42%'}}/>
+    <div className="skeleton-card" style={{height:220}}/>
+    <div className="skeleton-line" style={{width:'88%'}}/>
+    <div className="skeleton-line" style={{width:'74%'}}/>
+  </div>
 }
 export function Portrait({row,large=false}:{row:Row;large?:boolean}){
   const {photos}=useAtlas()
@@ -147,18 +209,125 @@ export function card(name:string,sub:string,lines:string[]){
   canvas.width=1200
   canvas.height=675
   const ctx=canvas.getContext('2d')!
-  ctx.fillStyle='#0d1725'
+  const bg=ctx.createLinearGradient(0,0,1200,675)
+  bg.addColorStop(0,'#07101c')
+  bg.addColorStop(0.55,'#0d1c30')
+  bg.addColorStop(1,'#091422')
+  ctx.fillStyle=bg
   ctx.fillRect(0,0,1200,675)
-  ctx.fillStyle='#ffc462'
-  ctx.font='bold 32px Arial'
-  ctx.fillText('GRIDIRON ATLAS   /   SCOUTING',65,78)
-  ctx.fillStyle='white'
-  ctx.font='bold 66px Arial'
-  ctx.fillText(name,65,183,1070)
-  ctx.font='32px Arial'
-  ctx.fillStyle='#57d4c2'
-  ctx.fillText(sub,65,245,1070)
-  ctx.fillStyle='#dae1ee'
-  lines.slice(0,6).forEach((line,index)=>ctx.fillText(line,65,322+index*54,1070))
+
+  const glow=ctx.createRadialGradient(1020,120,40,1020,120,440)
+  glow.addColorStop(0,'rgba(100,218,201,0.16)')
+  glow.addColorStop(0.55,'rgba(255,195,97,0.06)')
+  glow.addColorStop(1,'rgba(7,16,28,0)')
+  ctx.fillStyle=glow
+  ctx.fillRect(0,0,1200,675)
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(620,0,580,675)
+  ctx.clip()
+  ctx.strokeStyle='rgba(204,248,255,0.08)'
+  ctx.lineWidth=2
+  for(let x=640;x<1380;x+=88){
+    ctx.beginPath()
+    ctx.moveTo(x,-20)
+    ctx.lineTo(x-160,695)
+    ctx.stroke()
+  }
+  ctx.strokeStyle='rgba(204,248,255,0.11)'
+  for(let x=600;x<1360;x+=22){
+    ctx.beginPath()
+    ctx.moveTo(x-64,330)
+    ctx.lineTo(x-70,352)
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  const topBar=ctx.createLinearGradient(0,0,1200,0)
+  topBar.addColorStop(0,'#ffc361')
+  topBar.addColorStop(0.65,'#e5b864')
+  topBar.addColorStop(1,'#64dac9')
+  ctx.fillStyle=topBar
+  ctx.fillRect(0,0,1200,8)
+
+  ctx.fillStyle='#ffc361'
+  ctx.font='700 22px Inter, Segoe UI, Arial, sans-serif'
+  ctx.fillText('GRIDIRON ATLAS   /   SCOUTING REPORT',64,68)
+
+  ctx.fillStyle='#f4f8ff'
+  ctx.font='800 62px Inter, Segoe UI, Arial, sans-serif'
+  ctx.fillText(name,64,158,1072)
+
+  ctx.fillStyle='#64dac9'
+  ctx.font='600 28px Inter, Segoe UI, Arial, sans-serif'
+  ctx.fillText(sub,64,206,1072)
+
+  const roundRect=(x:number,y:number,w:number,h:number,r:number)=>{
+    ctx.beginPath()
+    ctx.moveTo(x+r,y)
+    ctx.lineTo(x+w-r,y)
+    ctx.quadraticCurveTo(x+w,y,x+w,y+r)
+    ctx.lineTo(x+w,y+h-r)
+    ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h)
+    ctx.lineTo(x+r,y+h)
+    ctx.quadraticCurveTo(x,y+h,x,y+h-r)
+    ctx.lineTo(x,y+r)
+    ctx.quadraticCurveTo(x,y,x+r,y)
+    ctx.closePath()
+  }
+
+  const items=lines.slice(0,6)
+  const tileW=522
+  const tileH=94
+  const gapX=28
+  const gapY=20
+  const startY=252
+  items.forEach((line,index)=>{
+    const col=index%2
+    const row=Math.floor(index/2)
+    const x=64+col*(tileW+gapX)
+    const y=startY+row*(tileH+gapY)
+    roundRect(x,y,tileW,tileH,14)
+    ctx.fillStyle='rgba(17,28,42,0.84)'
+    ctx.fill()
+    ctx.strokeStyle='rgba(161,176,196,0.2)'
+    ctx.lineWidth=1.5
+    ctx.stroke()
+
+    ctx.fillStyle=col===0?'#ffc361':'#64dac9'
+    ctx.fillRect(x,y+20,4,tileH-40)
+
+    const split=line.match(/^([^:·]+)[:·]\s*(.+)$/)
+    if(split){
+      ctx.fillStyle='#9eb0c7'
+      ctx.font='600 18px Inter, Segoe UI, Arial, sans-serif'
+      ctx.fillText(split[1].trim().toUpperCase(),x+24,y+37,tileW-44)
+      ctx.fillStyle='#f2f6fc'
+      ctx.font='700 28px Inter, Segoe UI, Arial, sans-serif'
+      ctx.fillText(split[2].trim(),x+24,y+72,tileW-44)
+    }else{
+      ctx.fillStyle='#e5ecf6'
+      ctx.font='600 24px Inter, Segoe UI, Arial, sans-serif'
+      ctx.fillText(line,x+24,y+55,tileW-44)
+    }
+  })
+
+  ctx.strokeStyle='rgba(161,176,196,0.18)'
+  ctx.lineWidth=1
+  ctx.beginPath()
+  ctx.moveTo(64,606)
+  ctx.lineTo(1136,606)
+  ctx.stroke()
+
+  ctx.fillStyle='#8fa2ba'
+  ctx.font='500 18px Inter, Segoe UI, Arial, sans-serif'
+  ctx.fillText('GridironAtlas · Independent NFL Scouting & Career Forecast',64,642)
+  ctx.fillStyle='#ffc361'
+  ctx.font='600 18px Inter, Segoe UI, Arial, sans-serif'
+  ctx.textAlign='right'
+  ctx.fillText('GRIDIRONATLAS',1136,642)
+  ctx.textAlign='left'
+
   download(name+'.png',canvas.toDataURL())
 }
